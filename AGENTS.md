@@ -67,8 +67,12 @@ Scripts/check-build.sh path/to/derived/Build/Products/Debug/MarfaApp.app
 ```
 
 That one command builds the app and both packages' tests, runs the tests and leaves the Debug app in the derived data, which
-is what CI does. `swift test --package-path Packages/MarfaConnection` (and `Packages/Updates`) still works on its own, for a
+is what CI does. `swift test --disable-keychain --package-path Packages/MarfaConnection` (and `Packages/Updates`) still works on its own, for a
 quick run of one package, but it builds the package's dependencies again, so CI does not use it.
+
+Every `swift build`, `swift test` and `swift package` command takes `--disable-keychain`. Without it, SwiftPM reads
+github.com credentials from the login keychain and shows a keychain dialog on the screen of whoever is signed in to the Mac.
+`xcodebuild` as written above signs nothing and reads no login keychain.
 
 Do not launch the app from an agent session: it opens a window.
 
