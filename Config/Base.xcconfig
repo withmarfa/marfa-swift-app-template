@@ -1,0 +1,57 @@
+// Settings every configuration shares. Debug.xcconfig and Release.xcconfig include this file.
+//
+// Scripts/setup rewrites the three names below and the distribution include. Nothing else here names the app.
+
+PRODUCT_NAME = MarfaApp
+APP_DISPLAY_NAME = Marfa App
+PRODUCT_BUNDLE_IDENTIFIER = com.example.marfa-app
+
+// A version exists only as a git tag, and a release build gets its version and build number from the tag.
+MARKETING_VERSION = 0.0.0
+CURRENT_PROJECT_VERSION = 1
+
+SDKROOT = macosx
+SUPPORTED_PLATFORMS = macosx
+MACOSX_DEPLOYMENT_TARGET = 27.0
+ARCHS = arm64
+
+SWIFT_VERSION = 6.0
+SWIFT_STRICT_CONCURRENCY = complete
+SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
+SWIFT_APPROACHABLE_CONCURRENCY = YES
+SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES
+SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
+GCC_TREAT_WARNINGS_AS_ERRORS = YES
+
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+LOCALIZATION_PREFERS_STRING_CATALOGS = YES
+SWIFT_EMIT_LOC_STRINGS = YES
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = App/Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = $(APP_DISPLAY_NAME)
+INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
+INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO
+ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
+COMBINE_HIDPI_IMAGES = YES
+
+// The build signs to run locally: no team, and the "sign to run locally" identity.
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+// Set in Config/Local.xcconfig, which git ignores; Scripts/configure writes it. Empty here, so a build from this source
+// has no team, no keychain access group and no updater.
+// - KEYCHAIN_ACCESS_GROUP: a keychain access group, such as ABCDE12345.com.example.app. When it is set, the app is
+//   signed with the keychain-access-groups entitlement and keeps its sign-in in the data protection keychain. That needs
+//   a provisioning profile that allows the group, so only a Release build uses it.
+// - UPDATE_FEED_URL and UPDATE_PUBLIC_KEY: where a build looks for a new version and the key that checks what it
+//   finds. Write the feed's `://` as `:/$()/`, since an xcconfig reads `//` as a comment.
+KEYCHAIN_ACCESS_GROUP =
+UPDATE_FEED_URL =
+UPDATE_PUBLIC_KEY =
+ENTITLEMENTS_NAME = Plain
+
+// The distribution this repository builds. Scripts/setup rewrites this line.
+#include "Distribution/DeveloperID.xcconfig"
+
+#include? "Local.xcconfig"

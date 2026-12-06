@@ -1,0 +1,185 @@
+name: CI
+
+# A run that Dependabot starts is held: every job is skipped and the required `Full CI` stays expected.
+# To run it, `gh pr ready --undo <n> && gh pr ready <n>`, or push a commit. Rerunning a held run leaves
+# it held, and closing and reopening the pull request makes Dependabot drop the update.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+# A draft and a ready pull request have groups of their own, since in one group the later run cancels the
+# other and can leave `Full CI` unreported. A push to `main` has its own, so a later push never cancels it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && format('{0}-{1}', github.ref, github.event.pull_request.draft && 'draft' || 'ready') || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # A skipped job satisfies a required check, where a workflow filtered out by `paths` would leave it
+  # pending. `actions: read` is for the script's lookup of the previous push run.
+  changes:
+    name: Classify changes
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      validate: ${{ steps.classify.outputs.validate }}
+      release: ${{ steps.classify.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: classify
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: Scripts/ci-changes.sh
+
+  # The image is the Swift release Xcode 27 ships.
+  lint:
+    name: Lint Swift
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
+    runs-on: ubuntu-latest
+    container: swift:6.4.2-noble
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: Scripts/lint.sh --portable
+
+  # On every change, drafts included: these checks and tests need no Mac.
+  lint-workflows:
+    name: Lint workflows and scripts
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # actionlint checks each `run:` with the runner's shellcheck.
+      - name: Lint workflows and scripts
+        run: |
+          archive="${RUNNER_TEMP}/actionlint.tar.gz"
+          curl -fsSL -o "${archive}" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "${archive}" -C "${RUNNER_TEMP}" actionlint
+          "${RUNNER_TEMP}/actionlint"
+          shellcheck Scripts/*.sh Scripts/configure Scripts/release/*.sh
+      - name: Check the dependency pins agree
+        run: Scripts/check-pins.sh
+      - name: Test which changes run the Mac job
+        run: Scripts/ci-changes.test.sh
+      - name: Test the pull request description check
+        run: Scripts/check-pr-description.test.sh
+      - name: Test the setup script
+        run: python3 Scripts/test_setup.py
+      - name: Test the release scripts
+        run: python3 Scripts/release/test_release.py
+
+  # A push to `main` runs it whatever the lint said, so its verdict is the whole of what is wrong. The only
+  # macOS job, because the organization runs at most five at once, so it builds the package code and the app once:
+  # the Debug build and every package's tests share one derived data folder. Release is built only by the ad hoc
+  # archive, when a change touches what the release workflow reads; the rest of a dry run is `release.yml`'s,
+  # started by hand.
+  validate:
+    name: Build and test
+    needs: [changes, lint]
+    if: >-
+      ${{ !cancelled() && !github.event.pull_request.draft
+      && !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]')
+      && (needs.changes.result != 'success' || needs.changes.outputs.validate != 'false')
+      && (github.event_name != 'pull_request' || needs.lint.result == 'success') }}
+    runs-on: xcode-27
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo xcode-select -s /Applications/Xcode_27.1.app
+
+      - name: Lint
+        run: Scripts/lint.sh
+
+      # The packages' checkouts and downloaded binaries, which `Package.resolved` fixes. Derived data is never cached.
+      # The folder records its own absolute path, so the key names the runner's temp folder: a runner laid out
+      # differently misses, where a restore there would leave Xcode looking for frameworks in the old place.
+      - name: Restore the package sources
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/SourcePackages
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/Package.resolved') }}-${{ runner.temp }}
+
+      # The app and both packages' tests build once, in the workspace, and the packages' tests run from the same build.
+      # No signing, and no Local.xcconfig: the build a stranger gets from a clone. Warnings are errors in the project.
+      - name: Build Debug and run the tests
+        run: |
+          xcodebuild test -workspace MarfaApp.xcworkspace -scheme 'MarfaApp Tests' -configuration Debug -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "${RUNNER_TEMP}/derived" -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SourcePackages" \
+            -disableAutomaticPackageResolution CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+      - name: Check what the Debug build carries
+        run: Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Debug/MarfaApp.app"
+
+      # The release scripts' tests, with the macOS-only ones that sign and read real bundles.
+      - name: Test the release scripts
+        if: ${{ needs.changes.outputs.release != 'false' }}
+        run: python3 Scripts/release/test_release.py
+      # A candidate's version and build number, signed ad hoc with no keychain, no key and no profile. The feed address and
+      # the key are placeholders that make the build carry an updater, as a release does; nothing reads them.
+      - name: Archive Release, signed ad hoc
+        if: ${{ needs.changes.outputs.release != 'false' }}
+        env:
+          DOWNLOADS_URL: https://downloads.example.invalid/app/
+          SPARKLE_ED_PUBLIC_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        run: |
+          Scripts/configure
+          numbers=$(python3 Scripts/release/version.py v0.0.99-rc1)
+          version=$(sed -n 's/^version=//p' <<<"${numbers}")
+          build=$(sed -n 's/^build=//p' <<<"${numbers}")
+          source Scripts/release/app-info.sh
+          bash Scripts/release/archive.sh adhoc "${version}" "${build}" "${RUNNER_TEMP}/${APP_PRODUCT}.xcarchive" "${RUNNER_TEMP}/derived" \
+            -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SourcePackages"
+          {
+            echo "ARCHIVED_APP=${RUNNER_TEMP}/${APP_PRODUCT}.xcarchive/Products/Applications/${APP_PRODUCT}.app"
+            echo "ARCHIVE_VERSION=${version}"
+            echo "ARCHIVE_BUILD=${build}"
+          } >>"${GITHUB_ENV}"
+      # `verify-app.sh` holds the archive to what a release promises, which a build from a clone's `check-build.sh` cannot:
+      # the archive carries a feed address and a key, and the release's version and build number.
+      - name: Verify the archived app
+        if: ${{ needs.changes.outputs.release != 'false' }}
+        run: bash Scripts/release/verify-app.sh "${ARCHIVED_APP}" "${ARCHIVE_VERSION}" "${ARCHIVE_BUILD}" adhoc
+
+  # On a draft this job is `Draft CI`, so the required `Full CI` stays expected until the run that
+  # marking it ready starts has finished. A skipped job never reports its name, so a cancelled run
+  # cannot leave `Full CI` green.
+  gate:
+    name: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && 'Held CI' || (github.event.pull_request.draft && 'Draft CI' || 'Full CI') }}
+    needs: [changes, lint, lint-workflows, validate]
+    if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          case " ${RESULTS} " in
+            *" failure "* | *" cancelled "*)
+              echo "::error::A job failed or was cancelled: ${RESULTS}"
+              exit 1
+              ;;
+          esac

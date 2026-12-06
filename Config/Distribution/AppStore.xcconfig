@@ -1,0 +1,13 @@
+// Mac App Store: the app is sandboxed and has no Sparkle, since the store updates it.
+//
+// NOT FILLED IN. This file holds the structure only: nothing includes it, CI never builds it, and Scripts/setup refuses
+// to pick it. Before the App Store can be used, each of these needs doing and testing:
+// - Remove the Updates package from the app target, and leave the update keys out of App/Info.plist.
+// - Review App/Entitlements/AppStore.entitlements against what the app does, and add the entitlements it needs.
+// - Add the provisioning profile, the signing identities and the upload to App Store Connect, with a release workflow of
+//   their own.
+
+ENABLE_APP_SANDBOX = YES
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = APP_STORE $(inherited)
+ENABLE_HARDENED_RUNTIME = YES
+CODE_SIGN_ENTITLEMENTS = App/Entitlements/AppStore.entitlements

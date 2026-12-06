@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Turns this template into your app: renames it, picks how it is distributed and leaves a repository that builds.
+
+    Scripts/setup --name "My App" --bundle-id com.example.my-app [--product MyApp] [--distribution developer-id]
+
+--name          The name people see: the app's display name and the disk image's volume name.
+--bundle-id     The app's bundle identifier, in reverse-domain form. It is also the URL scheme the browser sign-in returns to.
+--product       The name of the app bundle, the Xcode project and the scheme. It must be an identifier. Defaults to --name
+                with everything but letters and digits removed.
+--distribution  `developer-id` (the default): signed with a Developer ID, notarized, updated by Sparkle.
+                `app-store` is not filled in, so the script exits with an error and changes nothing.
+
+The script runs once. It checks every value and every path it would touch before it changes anything, then replaces the
+template's names in every text file, renames the Xcode project, its workspace and their schemes, rewrites the
+distribution include in Config/Base.xcconfig, replaces README.md with a short one for your app, drops the passages that describe the template,
+and deletes the script's own test and the CI step that runs it. A second run finds no template and exits with an error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+TEMPLATE_PRODUCT = "MarfaApp"
+TEMPLATE_NAME = "Marfa App"
+TEMPLATE_BUNDLE_ID = "com.example.marfa-app"
+
+# Present in Config/Base.xcconfig until the script has run, and the one thing a second run is refused by.
+MARKER = "Scripts/setup rewrites the three names below"
+MARKER_REPLACEMENT = "Scripts/setup rewrote the three names below"
+STALE_INCLUDE_NOTE = " Scripts/setup rewrites this line."
+
+# Modules the app and its packages import. A product of the same name makes `import <name>` ambiguous, so it is refused.
+IMPORTED_MODULES = {
+    "AppKit", "AuthenticationServices", "Dispatch", "Foundation", "Marfa", "MarfaAPI", "MarfaConnection", "MarfaTesting",
+    "MarfaTypes", "Observation", "Sparkle", "Swift", "SwiftUI", "Synchronization", "Testing", "Updates",
+}
+
+# What the person does once, in GitHub, before the first tag. `README.md` holds the same commands.
+RELEASE_SETUP = """Before the first release, set up GitHub once (the README's Release section has the same steps).
+
+1. Create the `release` environment with you as required reviewer, and let only tags that match `v*` deploy to it:
+
+repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+gh api -X PUT "repos/$repo/environments/release" --input - <<JSON
+{"reviewers":[{"type":"User","id":$(gh api user --jq .id)}],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+JSON
+gh api -X POST "repos/$repo/environments/release/deployment-branch-policies" -f name='v*' -f type=tag
+
+2. Add a tag ruleset so only repository admins can create, move or delete a `v*` tag. The environment admits any `v*` tag,
+   and a tag's own workflow decides what runs, so without this anyone with write access could reach the secrets:
+
+gh api -X POST "repos/$repo/rulesets" --input - <<'JSON'
+{"name":"Release tags","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*"],"exclude":[]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}],"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}
+JSON
+
+3. Add the environment's secrets, which the README lists."""
+
+DISTRIBUTIONS = {"developer-id": "DeveloperID", "app-store": "AppStore"}
+INCLUDE = re.compile(r'^#include "Distribution/[A-Za-z]+\.xcconfig"$', re.MULTILINE)
+
+SKIPPED_DIRECTORIES = {".git", ".build", ".swiftpm", ".claude", "DerivedData", "xcuserdata", "__pycache__"}
+KEPT_FILES = {Path("Scripts/setup"), Path("Scripts/test_setup.py")}
+OWN_TEST = Path("Scripts/test_setup.py")
+
+TEMPLATE_ONLY = re.compile(r"<!-- template-only:start -->.*?<!-- template-only:end -->\n*", re.DOTALL)
+CI_SETUP_STEP = re.compile(r"      - name: Test the setup script\n        run: python3 Scripts/test_setup\.py\n")
+
+README = """# {name}
+
+{name} is a Mac app for [Marfa](https://marfa.so), made from the
+[marfa-swift-app-template](https://github.com/withmarfa/marfa-swift-app-template).
+
+[AGENTS.md](AGENTS.md) says how the repository is laid out and how to build, test and release the app.
+"""
+
+
+class SetupError(Exception):
+    pass
+
+
+def parse(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="Scripts/setup", description="Turns this template into your app.", allow_abbrev=False
+    )
+    parser.add_argument("--name", required=True, help="the name people see, such as 'My App'")
+    parser.add_argument("--bundle-id", required=True, help="the bundle identifier, such as com.example.my-app")
+    parser.add_argument("--product", help="the app bundle, project and scheme name; default: the name without spaces")
+    parser.add_argument(
+        "--distribution", default="developer-id", choices=sorted(DISTRIBUTIONS), help="default: developer-id"
+    )
+    return parser.parse_args(argv)
+
+
+def default_product(name: str) -> str:
+    return re.sub(r"[^A-Za-z0-9]", "", name)
+
+
+def validate(name: str, bundle_id: str, product: str) -> None:
+    if product.casefold() in {module.casefold() for module in IMPORTED_MODULES}:
+        raise SetupError(
+            f"--product '{product}' is the name of a module the app imports, so `import {product}` would be ambiguous. "
+            "Pass --product to choose another name."
+        )
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 .-]{0,62}", name):
+        raise SetupError("--name must start with a letter or digit and use only letters, digits, spaces, . and -.")
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,62}", product):
+        raise SetupError(
+            f"--product '{product}' is not an identifier: letters and digits only, starting with a letter. "
+            "Pass --product to choose one."
+        )
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)+", bundle_id):
+        raise SetupError("--bundle-id must be a reverse-domain name such as com.example.my-app.")
+
+
+def text_files(root: Path) -> list[Path]:
+    found = []
+    for path in sorted(root.rglob("*")):
+        relative = path.relative_to(root)
+        if path.is_dir() or any(part in SKIPPED_DIRECTORIES for part in relative.parts) or path.is_symlink():
+            continue
+        if relative in KEPT_FILES or relative.name == "Local.xcconfig":
+            continue
+        try:
+            path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        found.append(relative)
+    return found
+
+
+def replace_names(text: str, name: str, bundle_id: str, product: str) -> str:
+    # The longest and most specific first, so one name never matches inside another.
+    return text.replace(TEMPLATE_BUNDLE_ID, bundle_id).replace(TEMPLATE_NAME, name).replace(TEMPLATE_PRODUCT, product)
+
+
+def rename_target(relative: Path, product: str) -> Path:
+    return Path(*[part.replace(TEMPLATE_PRODUCT, product) for part in relative.parts])
+
+
+def run(argv: list[str], root: Path = ROOT) -> None:
+    args = parse(argv)
+    name, bundle_id = args.name.strip(), args.bundle_id.strip()
+    product = args.product or default_product(name)
+    validate(name, bundle_id, product)
+
+    if args.distribution == "app-store":
+        raise SetupError(
+            "app-store is not filled in: Config/Distribution/AppStore.xcconfig holds only its structure, and the template "
+            "has no sandbox review, no store signing and no upload. Nothing was changed. Use developer-id."
+        )
+
+    base = root / "Config/Base.xcconfig"
+    if not base.is_file() or MARKER not in base.read_text(encoding="utf-8"):
+        raise SetupError("This repository has already been set up, or is not the template. Nothing was changed.")
+    if not (root / f"{TEMPLATE_PRODUCT}.xcodeproj").is_dir():
+        raise SetupError(f"{TEMPLATE_PRODUCT}.xcodeproj is missing, so this is not the template. Nothing was changed.")
+
+    # Everything is worked out before anything is written.
+    files = text_files(root)
+    contents = {}
+    for relative in files:
+        text = (root / relative).read_text(encoding="utf-8")
+        if relative == Path("Config/Base.xcconfig"):
+            text = text.replace(MARKER, MARKER_REPLACEMENT).replace(STALE_INCLUDE_NOTE, "")
+            if not INCLUDE.search(text):
+                raise SetupError("Config/Base.xcconfig has no distribution include to rewrite.")
+            text = INCLUDE.sub(f'#include "Distribution/{DISTRIBUTIONS[args.distribution]}.xcconfig"', text)
+        elif relative == Path(".github/workflows/ci.yml"):
+            text = CI_SETUP_STEP.sub("", text)
+        elif relative.suffix == ".md":
+            text = TEMPLATE_ONLY.sub("", text)
+        contents[relative] = replace_names(text, name, bundle_id, product)
+
+    moves = {}
+    for relative in files:
+        target = rename_target(relative, product)
+        if target != relative:
+            if (root / target).exists():
+                raise SetupError(f"{target} already exists. Nothing was changed.")
+            moves[relative] = target
+
+    for relative, text in contents.items():
+        (root / relative).write_text(text, encoding="utf-8")
+    for relative, target in moves.items():
+        (root / target).parent.mkdir(parents=True, exist_ok=True)
+        (root / relative).rename(root / target)
+    for suffix in (".xcodeproj", ".xcworkspace"):
+        old_bundle = root / f"{TEMPLATE_PRODUCT}{suffix}"
+        if product != TEMPLATE_PRODUCT and old_bundle.is_dir():
+            remove_empty_directories(old_bundle)
+    (root / OWN_TEST).unlink(missing_ok=True)
+    (root / "README.md").write_text(README.format(name=name), encoding="utf-8")
+
+    replaced = {TEMPLATE_PRODUCT: product, TEMPLATE_NAME: name, TEMPLATE_BUNDLE_ID: bundle_id}
+    tokens = [token for token, value in replaced.items() if token != value]
+    leftovers = [
+        str(relative)
+        for relative in text_files(root)
+        if relative != Path("README.md") and any(token in (root / relative).read_text(encoding="utf-8") for token in tokens)
+    ]
+    if leftovers:
+        raise SetupError("Names of the template remain in: " + ", ".join(leftovers))
+
+    print(f"{name} is set up: {product}.xcodeproj, scheme {product}, bundle identifier {bundle_id}, {args.distribution}.")
+    print("Next: Scripts/check-pins.sh, then build the scheme in Xcode or with xcodebuild.")
+    print()
+    print(RELEASE_SETUP)
+
+
+def remove_empty_directories(directory: Path) -> None:
+    for path in sorted(directory.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+        if path.is_dir() and not any(path.iterdir()):
+            path.rmdir()
+    if directory.is_dir() and not any(directory.iterdir()):
+        directory.rmdir()
+
+
+def main() -> int:
+    try:
+        run(sys.argv[1:])
+    except SetupError as error:
+        print(f"setup: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
