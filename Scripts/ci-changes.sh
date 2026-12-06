@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Whether a change can affect `Build and test`.
+# Whether a change can affect `Build and test`, and whether it can affect the release.
 #
-#   Scripts/ci-changes.sh     # in CI: writes validate=true|false to GITHUB_OUTPUT
-#   Scripts/ci-changes.sh -   # prints the answer for NUL-separated paths on stdin
+#   Scripts/ci-changes.sh                    # in CI: writes validate=true|false and release=true|false to GITHUB_OUTPUT
+#   Scripts/ci-changes.sh - [validate|release]   # prints that answer for NUL-separated paths on stdin (default validate)
+#
+# `release` is true for what the release workflow reads: the workflow itself, `Scripts/release/`, `Config/` and
+# `App/Info.plist`. `Build and test` archives Release ad hoc and verifies the app only then.
 #
 # A push to main is classified only when the commit before it had a green `ci.yml` run, so a commit
 # that touches nothing the job reads never shows green on top of one that was red or unchecked.
@@ -18,11 +21,19 @@ affects() {
   esac
 }
 
+releases() {
+  case "$1" in
+    .github/workflows/release.yml | .github/workflows/ci.yml | Scripts/ci-changes.sh | Scripts/release/* | Config/* | App/Info.plist) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# answer <affects|releases>: true when any path read from stdin satisfies the predicate.
 answer() {
-  local path seen=false
+  local predicate="$1" path seen=false
   while IFS= read -r -d '' path; do
     seen=true
-    if affects "${path}"; then
+    if "${predicate}" "${path}"; then
       echo true
       return
     fi
@@ -37,6 +48,7 @@ previous_green() {
   [[ "${count}" =~ ^[0-9]+$ ]] && ((count > 0))
 }
 
+# Prints the validate answer, then the release answer.
 classify() {
   local list
   [[ "${BASE:-}" =~ ^[0-9a-f]{40}$ && "${HEAD:-}" =~ ^[0-9a-f]{40}$ ]] || return 1
@@ -46,7 +58,8 @@ classify() {
   fi
   list="$(mktemp)"
   if git diff --name-only --no-renames -z "${BASE}...${HEAD}" -- >"${list}"; then
-    answer <"${list}"
+    answer affects <"${list}"
+    answer releases <"${list}"
     rm -f "${list}"
   else
     rm -f "${list}"
@@ -55,18 +68,28 @@ classify() {
 }
 
 if [[ "${1:-}" == - ]]; then
-  answer
+  case "${2:-validate}" in
+    validate) answer affects ;;
+    release) answer releases ;;
+    *) echo "usage: ci-changes.sh - [validate|release]" >&2; exit 2 ;;
+  esac
   exit
 fi
 
-validate=true
+validate=true release=true
 case "${GITHUB_EVENT_NAME:-}" in
   pull_request | push)
-    if ! validate="$(classify)"; then
-      validate=true
+    if answers="$(classify)"; then
+      validate="$(sed -n 1p <<<"${answers}")"
+      release="$(sed -n 2p <<<"${answers}")"
+    else
       echo "Could not classify the change; running the job."
     fi
     ;;
 esac
 echo "validate=${validate}"
-echo "validate=${validate}" >>"${GITHUB_OUTPUT:-/dev/null}"
+echo "release=${release}"
+{
+  echo "validate=${validate}"
+  echo "release=${release}"
+} >>"${GITHUB_OUTPUT:-/dev/null}"

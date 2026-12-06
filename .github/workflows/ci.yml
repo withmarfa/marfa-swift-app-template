@@ -31,6 +31,7 @@ jobs:
       actions: read
     outputs:
       validate: ${{ steps.classify.outputs.validate }}
+      release: ${{ steps.classify.outputs.release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,7 +92,9 @@ jobs:
         run: python3 Scripts/release/test_release.py
 
   # A push to `main` runs it whatever the lint said, so its verdict is the whole of what is wrong. The only
-  # macOS job, because the organization runs at most five at once.
+  # macOS job, because the organization runs at most five at once. A change to what the release workflow reads also
+  # archives Release ad hoc and holds the app to the release's own checks; the rest of a dry run is `release.yml`'s,
+  # started by hand.
   validate:
     name: Build and test
     needs: [changes, lint]
@@ -133,6 +136,33 @@ jobs:
         run: |
           Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Debug/MarfaApp.app"
           Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Release/MarfaApp.app"
+
+      # The release scripts' tests, with the macOS-only ones that sign and read real bundles.
+      - name: Test the release scripts
+        if: ${{ needs.changes.outputs.release != 'false' }}
+        run: python3 Scripts/release/test_release.py
+      # A candidate's version and build number, signed ad hoc with no keychain, no key and no profile. The feed address and
+      # the key are placeholders that make the build carry an updater, as a release does; nothing reads them.
+      - name: Archive Release, signed ad hoc
+        if: ${{ needs.changes.outputs.release != 'false' }}
+        env:
+          DOWNLOADS_URL: https://downloads.example.invalid/app/
+          SPARKLE_ED_PUBLIC_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        run: |
+          Scripts/configure
+          numbers=$(python3 Scripts/release/version.py v0.0.99-rc1)
+          version=$(sed -n 's/^version=//p' <<<"${numbers}")
+          build=$(sed -n 's/^build=//p' <<<"${numbers}")
+          source Scripts/release/app-info.sh
+          bash Scripts/release/archive.sh adhoc "${version}" "${build}" "${RUNNER_TEMP}/${APP_PRODUCT}.xcarchive" "${RUNNER_TEMP}/derived"
+          {
+            echo "ARCHIVED_APP=${RUNNER_TEMP}/${APP_PRODUCT}.xcarchive/Products/Applications/${APP_PRODUCT}.app"
+            echo "ARCHIVE_VERSION=${version}"
+            echo "ARCHIVE_BUILD=${build}"
+          } >>"${GITHUB_ENV}"
+      - name: Verify the archived app
+        if: ${{ needs.changes.outputs.release != 'false' }}
+        run: bash Scripts/release/verify-app.sh "${ARCHIVED_APP}" "${ARCHIVE_VERSION}" "${ARCHIVE_BUILD}" adhoc
 
   # On a draft this job is `Draft CI`, so the required `Full CI` stays expected until the run that
   # marking it ready starts has finished. A skipped job never reports its name, so a cancelled run
