@@ -1,0 +1,155 @@
+name: CI
+
+# A run that Dependabot starts is held: every job is skipped and the required `Full CI` stays expected.
+# To run it, `gh pr ready --undo <n> && gh pr ready <n>`, or push a commit. Rerunning a held run leaves
+# it held, and closing and reopening the pull request makes Dependabot drop the update.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+# A draft and a ready pull request have groups of their own, since in one group the later run cancels the
+# other and can leave `Full CI` unreported. A push to `main` has its own, so a later push never cancels it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && format('{0}-{1}', github.ref, github.event.pull_request.draft && 'draft' || 'ready') || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # A skipped job satisfies a required check, where a workflow filtered out by `paths` would leave it
+  # pending. `actions: read` is for the script's lookup of the previous push run.
+  changes:
+    name: Classify changes
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      validate: ${{ steps.classify.outputs.validate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: classify
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: Scripts/ci-changes.sh
+
+  # The image is the Swift release Xcode 27 ships.
+  lint:
+    name: Lint Swift
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
+    runs-on: ubuntu-latest
+    container: swift:6.4.2-noble
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: Scripts/lint.sh --portable
+
+  # On every change, drafts included: `release.yml` runs only from main, and these tests need no Mac.
+  lint-workflows:
+    name: Lint workflows and scripts
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # actionlint checks each `run:` with the runner's shellcheck.
+      - name: Lint workflows and scripts
+        run: |
+          archive="${RUNNER_TEMP}/actionlint.tar.gz"
+          curl -fsSL -o "${archive}" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "${archive}" -C "${RUNNER_TEMP}" actionlint
+          "${RUNNER_TEMP}/actionlint"
+          shellcheck Scripts/*.sh Scripts/configure Scripts/release/*.sh
+      - name: Check the dependency pins agree
+        run: Scripts/check-pins.sh
+      - name: Test which changes run the Mac job
+        run: Scripts/ci-changes.test.sh
+      - name: Test the pull request description check
+        run: Scripts/check-pr-description.test.sh
+      - name: Test the setup script
+        run: python3 Scripts/test_setup.py
+      - name: Test the release scripts
+        run: python3 Scripts/release/test_release.py
+
+  # A push to `main` runs it whatever the lint said, so its verdict is the whole of what is wrong. The only
+  # macOS job, because the organization runs at most five at once.
+  validate:
+    name: Build and test
+    needs: [changes, lint]
+    if: >-
+      ${{ !cancelled() && !github.event.pull_request.draft
+      && !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]')
+      && (needs.changes.result != 'success' || needs.changes.outputs.validate != 'false')
+      && (github.event_name != 'pull_request' || needs.lint.result == 'success') }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo xcode-select -s /Applications/Xcode_27.1.app
+
+      - name: Lint
+        run: Scripts/lint.sh
+
+      # Each package builds and tests alone, as it will for anyone who opens it.
+      - name: Test the packages
+        run: |
+          for package in Packages/*/; do
+            swift test --package-path "${package}"
+          done
+
+      # No signing, and no Local.xcconfig: the build a stranger gets from a clone. Warnings are errors in the project.
+      - name: Build Debug
+        run: |
+          xcodebuild -project MarfaApp.xcodeproj -scheme MarfaApp -configuration Debug -destination 'generic/platform=macOS' \
+            -derivedDataPath "${RUNNER_TEMP}/derived" -disableAutomaticPackageResolution \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
+      - name: Build Release
+        run: |
+          xcodebuild -project MarfaApp.xcodeproj -scheme MarfaApp -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath "${RUNNER_TEMP}/derived" -disableAutomaticPackageResolution \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
+      - name: Check what the builds carry
+        run: |
+          Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Debug/MarfaApp.app"
+          Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Release/MarfaApp.app"
+
+  # On a draft this job is `Draft CI`, so the required `Full CI` stays expected until the run that
+  # marking it ready starts has finished. A skipped job never reports its name, so a cancelled run
+  # cannot leave `Full CI` green.
+  gate:
+    name: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && 'Held CI' || (github.event.pull_request.draft && 'Draft CI' || 'Full CI') }}
+    needs: [changes, lint, lint-workflows, validate]
+    if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          case " ${RESULTS} " in
+            *" failure "* | *" cancelled "*)
+              echo "::error::A job failed or was cancelled: ${RESULTS}"
+              exit 1
+              ;;
+          esac

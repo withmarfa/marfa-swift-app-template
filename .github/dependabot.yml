@@ -1,0 +1,28 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      all-actions:
+        patterns:
+          - "*"
+    open-pull-requests-limit: 1
+    labels:
+      - "dependencies"
+  # Each package pins its dependency exactly. `Scripts/check-pins.sh` fails a pull request that leaves the Xcode project
+  # or `Package.resolved` on another version, so a bump edits all of them in one pull request.
+  - package-ecosystem: "swift"
+    directories:
+      - "/Packages/MarfaConnection"
+      - "/Packages/Updates"
+    schedule:
+      interval: "monthly"
+    groups:
+      swift-packages:
+        patterns:
+          - "*"
+    open-pull-requests-limit: 1
+    labels:
+      - "dependencies"
