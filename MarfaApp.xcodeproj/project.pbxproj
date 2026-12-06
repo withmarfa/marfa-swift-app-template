@@ -1,0 +1,380 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 110;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2B4B5CC7066160AF87C5698A /* MarfaConnection in Frameworks */ = {isa = PBXBuildFile; productRef = 6FC50FBE24146C1EA08E806A /* MarfaConnection */; };
+		7D3F538C90F906496F99E89A /* Marfa in Frameworks */ = {isa = PBXBuildFile; productRef = 7502368D03992E540C570947 /* Marfa */; };
+		98A39A507828B451DCE35CD5 /* Updates in Frameworks */ = {isa = PBXBuildFile; productRef = 00CEAEF47DF8B18400FAC45C /* Updates */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		4568FC05D5F1B1D2A7519224 /* MarfaApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MarfaApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		582BF9E5C9B367EF39659D27 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		6365E2C3327A7F492BC0664B /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		7DCAFCCBF6CBBC63BD8BC3BF /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		264CB45011ED9AB920FD9AEF /* DeveloperID.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = DeveloperID.xcconfig; sourceTree = "<group>"; };
+		9E9CD1D41871AEB56D676DB8 /* AppStore.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = AppStore.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		032A5FDEF5A7D26E88E3B435 /* Exceptions for "App" folder in "MarfaApp" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Entitlements/AppStore.entitlements,
+				Entitlements/KeychainAccessGroup.entitlements,
+				Entitlements/Plain.entitlements,
+				Info.plist,
+			);
+			target = 5DEC1C4A716852F64B7B71A1 /* MarfaApp */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		65C1B2DEC99B45A9EA7362A1 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				032A5FDEF5A7D26E88E3B435 /* Exceptions for "App" folder in "MarfaApp" target */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		55C2BF0E96F09AED3F5F17F5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2B4B5CC7066160AF87C5698A /* MarfaConnection in Frameworks */,
+				7D3F538C90F906496F99E89A /* Marfa in Frameworks */,
+				98A39A507828B451DCE35CD5 /* Updates in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		239126C92EC86342E9721A3F = {
+			isa = PBXGroup;
+			children = (
+				65C1B2DEC99B45A9EA7362A1 /* App */,
+				6DB1761DAFF3EAF0DA225C5D /* Config */,
+				F2574728F58B26CC7B00496C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F2574728F58B26CC7B00496C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4568FC05D5F1B1D2A7519224 /* MarfaApp.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		6DB1761DAFF3EAF0DA225C5D /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				582BF9E5C9B367EF39659D27 /* Base.xcconfig */,
+				6365E2C3327A7F492BC0664B /* Debug.xcconfig */,
+				7DCAFCCBF6CBBC63BD8BC3BF /* Release.xcconfig */,
+				17FE7D63819B50D70C80E9E1 /* Distribution */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		17FE7D63819B50D70C80E9E1 /* Distribution */ = {
+			isa = PBXGroup;
+			children = (
+				264CB45011ED9AB920FD9AEF /* DeveloperID.xcconfig */,
+				9E9CD1D41871AEB56D676DB8 /* AppStore.xcconfig */,
+			);
+			path = Distribution;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5DEC1C4A716852F64B7B71A1 /* MarfaApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 78AEB4DF868891831C97545A /* Build configuration list for PBXNativeTarget "MarfaApp" */;
+			buildPhases = (
+				9EA92BB92F42E279657E087F /* Sources */,
+				55C2BF0E96F09AED3F5F17F5 /* Frameworks */,
+				7513C2933BCA1652F96EFFA6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				65C1B2DEC99B45A9EA7362A1 /* App */,
+			);
+			name = MarfaApp;
+			packageProductDependencies = (
+				6FC50FBE24146C1EA08E806A /* MarfaConnection */,
+				7502368D03992E540C570947 /* Marfa */,
+				00CEAEF47DF8B18400FAC45C /* Updates */,
+			);
+			productName = MarfaApp;
+			productReference = 4568FC05D5F1B1D2A7519224 /* MarfaApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D6CBA3F7D10F99E0C14F5D43 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					5DEC1C4A716852F64B7B71A1 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+				};
+			};
+			buildConfigurationList = 3FC80F7ABBF0EC9D1B0334E1 /* Build configuration list for PBXProject "MarfaApp" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 239126C92EC86342E9721A3F;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				22A0A93BC2A0D662C36146B2 /* XCRemoteSwiftPackageReference "marfa-swift" */,
+				CF5B8AFEBFA8A45A781130D6 /* XCLocalSwiftPackageReference "Packages/MarfaConnection" */,
+				7AB4FA369BF463A47333D471 /* XCLocalSwiftPackageReference "Packages/Updates" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F2574728F58B26CC7B00496C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5DEC1C4A716852F64B7B71A1 /* MarfaApp */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7513C2933BCA1652F96EFFA6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		9EA92BB92F42E279657E087F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		80A0431AC04D459281A18B13 /* Debug configuration for PBXProject "MarfaApp" */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 6365E2C3327A7F492BC0664B /* Debug.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LM_SKIP_METADATA_EXTRACTION = YES;
+				COPY_PHASE_STRIP = NO;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+			};
+			name = Debug;
+		};
+		FA4B3F72E72BF4461710C6CC /* Release configuration for PBXProject "MarfaApp" */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7DCAFCCBF6CBBC63BD8BC3BF /* Release.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LM_SKIP_METADATA_EXTRACTION = YES;
+				COPY_PHASE_STRIP = NO;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+			};
+			name = Release;
+		};
+		C2B58EA2D8A0647CF8D624F1 /* Debug configuration for PBXNativeTarget "MarfaApp" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_PREVIEWS = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+			};
+			name = Debug;
+		};
+		086D3CAFF407B6AC51B73004 /* Release configuration for PBXNativeTarget "MarfaApp" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_PREVIEWS = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3FC80F7ABBF0EC9D1B0334E1 /* Build configuration list for PBXProject "MarfaApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				80A0431AC04D459281A18B13 /* Debug configuration for PBXProject "MarfaApp" */,
+				FA4B3F72E72BF4461710C6CC /* Release configuration for PBXProject "MarfaApp" */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		78AEB4DF868891831C97545A /* Build configuration list for PBXNativeTarget "MarfaApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C2B58EA2D8A0647CF8D624F1 /* Debug configuration for PBXNativeTarget "MarfaApp" */,
+				086D3CAFF407B6AC51B73004 /* Release configuration for PBXNativeTarget "MarfaApp" */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		CF5B8AFEBFA8A45A781130D6 /* XCLocalSwiftPackageReference "Packages/MarfaConnection" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/MarfaConnection;
+		};
+		7AB4FA369BF463A47333D471 /* XCLocalSwiftPackageReference "Packages/Updates" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Updates;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		22A0A93BC2A0D662C36146B2 /* XCRemoteSwiftPackageReference "marfa-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/withmarfa/marfa-swift";
+			requirement = {
+				kind = exactVersion;
+				version = 0.0.125;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		6FC50FBE24146C1EA08E806A /* MarfaConnection */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CF5B8AFEBFA8A45A781130D6 /* XCLocalSwiftPackageReference "Packages/MarfaConnection" */;
+			productName = MarfaConnection;
+		};
+		7502368D03992E540C570947 /* Marfa */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 22A0A93BC2A0D662C36146B2 /* XCRemoteSwiftPackageReference "marfa-swift" */;
+			productName = Marfa;
+		};
+		00CEAEF47DF8B18400FAC45C /* Updates */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7AB4FA369BF463A47333D471 /* XCLocalSwiftPackageReference "Packages/Updates" */;
+			productName = Updates;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = D6CBA3F7D10F99E0C14F5D43 /* Project object */;
+	validationLevel = 1;
+}
