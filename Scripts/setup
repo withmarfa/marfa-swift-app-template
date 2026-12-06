@@ -11,8 +11,8 @@
                 `app-store` is not filled in, so the script exits with an error and changes nothing.
 
 The script runs once. It checks every value and every path it would touch before it changes anything, then replaces the
-template's names in every text file, renames the Xcode project and its scheme, rewrites the distribution include in
-Config/Base.xcconfig, replaces README.md with a short one for your app, drops the passages that describe the template,
+template's names in every text file, renames the Xcode project, its workspace and their schemes, rewrites the
+distribution include in Config/Base.xcconfig, replaces README.md with a short one for your app, drops the passages that describe the template,
 and deletes the script's own test and the CI step that runs it. A second run finds no template and exits with an error.
 """
 
@@ -189,9 +189,10 @@ def run(argv: list[str], root: Path = ROOT) -> None:
     for relative, target in moves.items():
         (root / target).parent.mkdir(parents=True, exist_ok=True)
         (root / relative).rename(root / target)
-    old_project = root / f"{TEMPLATE_PRODUCT}.xcodeproj"
-    if product != TEMPLATE_PRODUCT and old_project.is_dir():
-        remove_empty_directories(old_project)
+    for suffix in (".xcodeproj", ".xcworkspace"):
+        old_bundle = root / f"{TEMPLATE_PRODUCT}{suffix}"
+        if product != TEMPLATE_PRODUCT and old_bundle.is_dir():
+            remove_empty_directories(old_bundle)
     (root / OWN_TEST).unlink(missing_ok=True)
     (root / "README.md").write_text(README.format(name=name), encoding="utf-8")
 

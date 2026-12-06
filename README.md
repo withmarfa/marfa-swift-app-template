@@ -160,8 +160,9 @@ release promises.
 - **Classify changes** skips the Mac job for a change that can't affect the build, such as documentation.
 - **Lint Swift** and **Lint workflows and scripts** run on Linux. They check formatting, run actionlint and ShellCheck,
   check that the dependency pins agree, and run the Python tests.
-- **Build and test** is the only macOS job. It runs each package's tests and builds the Debug and Release configurations.
-  When a change touches what the release reads, it also runs the release scripts' tests and checks an ad hoc archive.
+- **Build and test** is the only macOS job. It builds the app and each package's tests once, with the Debug configuration, and
+  runs the tests from that build. It builds Release only when a change touches what the release reads: then it also runs the
+  release scripts' tests and archives Release signed ad hoc, which checks the app against what a release promises.
 - **Full CI** is the roll-up to require in a branch ruleset. On a draft it's named **Draft CI**.
 
 Add a ruleset that requires **Full CI** and **Pull request description**. `pr-description.yml` checks that a pull request body
@@ -174,6 +175,7 @@ has the sections Summary, Changes, Testing, Notes for reviewers and Checklist.
 | `App/` | The app target. |
 | `Packages/MarfaConnection/` | The connection to a Marfa. |
 | `Packages/Updates/` | The Sparkle updater. |
+| `*.xcworkspace` | The project and both packages together, so one scheme builds the app and runs each package's tests. |
 | `Config/` | Build settings. |
 | `Scripts/` | Setup, configuration, lint, checks and the release scripts. |
 | `.github/` | Workflows and Dependabot settings. |

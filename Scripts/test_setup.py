@@ -60,6 +60,27 @@ class SetupTests(unittest.TestCase):
                 for token in ("MarfaApp", "Marfa App", "com.example.marfa-app"):
                     self.assertNotIn(token, text, f"{token} remains in {path.relative_to(self.copy)}")
 
+    def test_the_renamed_workspace_still_builds_the_app_and_tests_each_package(self) -> None:
+        self.assertEqual(self.run_setup().returncode, 0)
+        self.assertFalse((self.copy / "MarfaApp.xcworkspace").exists())
+        workspace = self.copy / "OrbitNotes.xcworkspace"
+        references = (workspace / "contents.xcworkspacedata").read_text()
+        for location in ("group:OrbitNotes.xcodeproj", "group:Packages/MarfaConnection", "group:Packages/Updates"):
+            self.assertIn(f'location = "{location}"', references)
+        scheme = (workspace / "xcshareddata/xcschemes/OrbitNotes Tests.xcscheme").read_text()
+        self.assertIn('ReferencedContainer = "container:OrbitNotes.xcodeproj"', scheme)
+        # Each package's test target is built and run by the scheme, and every one of them is named by a package that exists.
+        for package, target in (("MarfaConnection", "MarfaConnectionTests"), ("Updates", "UpdatesTests")):
+            reference = f'BlueprintName = "{target}"\n               ReferencedContainer = "container:Packages/{package}"'
+            self.assertEqual(scheme.count(reference), 2, f"{target} must be both built for testing and in the test action")
+            self.assertTrue((self.copy / "Packages" / package / "Tests" / target).is_dir())
+
+    def test_the_template_scheme_tests_every_package_target(self) -> None:
+        scheme = (ROOT / "MarfaApp.xcworkspace/xcshareddata/xcschemes/MarfaApp Tests.xcscheme").read_text()
+        for package in sorted(path.name for path in (ROOT / "Packages").iterdir() if path.is_dir()):
+            for target in sorted(path.name for path in (ROOT / "Packages" / package / "Tests").iterdir() if path.is_dir()):
+                self.assertIn(f'BlueprintName = "{target}"', scheme, f"{target} is not in the workspace scheme")
+
     def test_replaces_the_readme_and_drops_the_scripts_own_test(self) -> None:
         self.assertEqual(self.run_setup().returncode, 0)
         self.assertTrue((self.copy / "README.md").read_text().startswith(f"# {NAME}\n"))

@@ -8,6 +8,7 @@
 set -euo pipefail
 
 app="${1:?app}" group="${2:-}"
+[[ -d "${app}" ]] || { echo "check-build.sh: ${app} is not an app" >&2; exit 1; }
 plist="${app}/Contents/Info.plist"
 entitlements="$(codesign -d --entitlements - --xml "${app}" 2>/dev/null || true)"
 problems=()

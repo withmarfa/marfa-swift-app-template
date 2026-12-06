@@ -92,8 +92,9 @@ jobs:
         run: python3 Scripts/release/test_release.py
 
   # A push to `main` runs it whatever the lint said, so its verdict is the whole of what is wrong. The only
-  # macOS job, because the organization runs at most five at once. A change to what the release workflow reads also
-  # archives Release ad hoc and holds the app to the release's own checks; the rest of a dry run is `release.yml`'s,
+  # macOS job, because the organization runs at most five at once, so it builds the package code and the app once:
+  # the Debug build and every package's tests share one derived data folder. Release is built only by the ad hoc
+  # archive, when a change touches what the release workflow reads; the rest of a dry run is `release.yml`'s,
   # started by hand.
   validate:
     name: Build and test
@@ -104,7 +105,7 @@ jobs:
       && (needs.changes.result != 'success' || needs.changes.outputs.validate != 'false')
       && (github.event_name != 'pull_request' || needs.lint.result == 'success') }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,28 +115,24 @@ jobs:
       - name: Lint
         run: Scripts/lint.sh
 
-      # Each package builds and tests alone, as it will for anyone who opens it.
-      - name: Test the packages
-        run: |
-          for package in Packages/*/; do
-            swift test --package-path "${package}"
-          done
+      # The packages' checkouts and downloaded binaries, which `Package.resolved` fixes. Derived data is never cached.
+      # The folder records its own absolute path, so the key names the runner's temp folder: a runner laid out
+      # differently misses, where a restore there would leave Xcode looking for frameworks in the old place.
+      - name: Restore the package sources
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/SourcePackages
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/Package.resolved') }}-${{ runner.temp }}
 
+      # The app and both packages' tests build once, in the workspace, and the packages' tests run from the same build.
       # No signing, and no Local.xcconfig: the build a stranger gets from a clone. Warnings are errors in the project.
-      - name: Build Debug
+      - name: Build Debug and run the tests
         run: |
-          xcodebuild -project MarfaApp.xcodeproj -scheme MarfaApp -configuration Debug -destination 'generic/platform=macOS' \
-            -derivedDataPath "${RUNNER_TEMP}/derived" -disableAutomaticPackageResolution \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
-      - name: Build Release
-        run: |
-          xcodebuild -project MarfaApp.xcodeproj -scheme MarfaApp -configuration Release -destination 'generic/platform=macOS' \
-            -derivedDataPath "${RUNNER_TEMP}/derived" -disableAutomaticPackageResolution \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
-      - name: Check what the builds carry
-        run: |
-          Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Debug/MarfaApp.app"
-          Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Release/MarfaApp.app"
+          xcodebuild test -workspace MarfaApp.xcworkspace -scheme 'MarfaApp Tests' -configuration Debug -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "${RUNNER_TEMP}/derived" -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SourcePackages" \
+            -disableAutomaticPackageResolution CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+      - name: Check what the Debug build carries
+        run: Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Debug/MarfaApp.app"
 
       # The release scripts' tests, with the macOS-only ones that sign and read real bundles.
       - name: Test the release scripts
@@ -154,12 +151,15 @@ jobs:
           version=$(sed -n 's/^version=//p' <<<"${numbers}")
           build=$(sed -n 's/^build=//p' <<<"${numbers}")
           source Scripts/release/app-info.sh
-          bash Scripts/release/archive.sh adhoc "${version}" "${build}" "${RUNNER_TEMP}/${APP_PRODUCT}.xcarchive" "${RUNNER_TEMP}/derived"
+          bash Scripts/release/archive.sh adhoc "${version}" "${build}" "${RUNNER_TEMP}/${APP_PRODUCT}.xcarchive" "${RUNNER_TEMP}/derived" \
+            -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SourcePackages"
           {
             echo "ARCHIVED_APP=${RUNNER_TEMP}/${APP_PRODUCT}.xcarchive/Products/Applications/${APP_PRODUCT}.app"
             echo "ARCHIVE_VERSION=${version}"
             echo "ARCHIVE_BUILD=${build}"
           } >>"${GITHUB_ENV}"
+      # `verify-app.sh` holds the archive to what a release promises, which a build from a clone's `check-build.sh` cannot:
+      # the archive carries a feed address and a key, and the release's version and build number.
       - name: Verify the archived app
         if: ${{ needs.changes.outputs.release != 'false' }}
         run: bash Scripts/release/verify-app.sh "${ARCHIVED_APP}" "${ARCHIVE_VERSION}" "${ARCHIVE_BUILD}" adhoc

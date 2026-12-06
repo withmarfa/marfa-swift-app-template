@@ -22,6 +22,7 @@ placeholders, keep `Scripts/test_setup.py` passing, and name nothing that belong
 | `Config/` | The build settings: `Base`, `Debug` and `Release`, and `Distribution/`. `Config/Local.xcconfig` is git-ignored. |
 | `Scripts/` | `configure`, `lint.sh`, `check-pins.sh`, `check-build.sh`, the CI scripts and `release/`. |
 | `MarfaApp.xcodeproj` | The Xcode project. It uses synchronized folders, so a new file in `App/` joins the target without a project edit. |
+| `MarfaApp.xcworkspace` | The project and both packages. Its shared scheme, `MarfaApp Tests`, builds the app and runs every package's tests in one build (the project's `MarfaApp` scheme is the one to run and archive; the names differ because `xcodebuild` cannot tell two schemes of one name apart). A project alone cannot run a local package's tests, so a new package or test target is added to the workspace and to that scheme's build and test actions (`Scripts/test_setup.py` checks that each one is). |
 
 ## Rules for the code
 
@@ -59,11 +60,14 @@ Run builds with no signing and no `Local.xcconfig`, which is what CI and a stran
 
 ```sh
 Scripts/lint.sh
-for package in Packages/*/; do swift test --package-path "$package"; done
-xcodebuild -project MarfaApp.xcodeproj -scheme MarfaApp -configuration Debug -destination 'generic/platform=macOS' \
-  -disableAutomaticPackageResolution CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
-Scripts/check-build.sh path/to/MarfaApp.app
+xcodebuild test -workspace MarfaApp.xcworkspace -scheme 'MarfaApp Tests' -configuration Debug -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath path/to/derived -disableAutomaticPackageResolution CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+Scripts/check-build.sh path/to/derived/Build/Products/Debug/MarfaApp.app
 ```
+
+That one command builds the app and both packages' tests, runs the tests and leaves the Debug app in the derived data, which
+is what CI does. `swift test --package-path Packages/MarfaConnection` (and `Packages/Updates`) still works on its own, for a
+quick run of one package, but it builds the package's dependencies again, so CI does not use it.
 
 Do not launch the app from an agent session: it opens a window.
 
@@ -71,7 +75,10 @@ Do not launch the app from an agent session: it opens a window.
 
 `ci.yml` has four jobs and a roll-up. `Classify changes` decides whether a change can affect the build, `Lint Swift` and
 `Lint workflows and scripts` run on Linux, and `Build and test` is the only macOS job (the organization runs at most five at
-once). The roll-up is `Draft CI` on a draft, `Held CI` for Dependabot and `Full CI` otherwise; `Full CI` and
+once, and the runner is slow, so the job stays lean: 70 minutes at most). It builds the package code and the app once, in
+one derived data folder, and the packages' tests run from that build. It builds Release only for the ad hoc archive below.
+It caches the packages' checkouts and downloads (`SourcePackages`, keyed on `Package.resolved`) and never derived data. The
+roll-up is `Draft CI` on a draft, `Held CI` for Dependabot and `Full CI` otherwise; `Full CI` and
 `Pull request description` are the required checks. Pin every action by commit SHA with its tag in a comment.
 
 ## Releasing
@@ -80,7 +87,9 @@ A `v*` tag runs `release.yml`. The tag must be on `main`. `vX.Y.Z` is a release 
 to the appcast's `beta` channel and not to the stable download. A manual run of the workflow is a dry run with ad hoc signing
 and a throwaway key, and publishes nothing. A pull request that changes the workflow, `Scripts/release/`, `Config/` or
 `App/Info.plist` runs no release workflow: `Build and test`, the one macOS job, archives Release ad hoc and runs
-`Scripts/release/verify-app.sh adhoc` on it, as `Scripts/ci-changes.sh` decides.
+`Scripts/release/verify-app.sh adhoc` on it, as `Scripts/ci-changes.sh` decides. A change that leaves `release` false is built
+in Debug only. `Scripts/check-build.sh` holds the Debug build to what a build from a clone carries; the archive is held to
+`verify-app.sh` instead, because it carries a feed address and a key on purpose.
 
 The `release` environment needs a required reviewer and a deployment rule that admits only `v*` tags. A tag ruleset must
 also limit who can create `v*` tags: the environment admits any such tag, and a tag's own workflow decides what runs. The
