@@ -1,0 +1,14 @@
+#include "Base.xcconfig"
+
+ONLY_ACTIVE_ARCH = YES
+ENABLE_TESTABILITY = YES
+DEBUG_INFORMATION_FORMAT = dwarf
+SWIFT_OPTIMIZATION_LEVEL = -Onone
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG $(inherited)
+ENABLE_HARDENED_RUNTIME = NO
+
+// A Debug build never uses the keychain access group and never the login keychain: it signs in with a key from its
+// environment. These come after Local.xcconfig, so a group set there does not reach a Debug build, which has no
+// provisioning profile to allow it.
+KEYCHAIN_ACCESS_GROUP =
+ENTITLEMENTS_NAME = Plain

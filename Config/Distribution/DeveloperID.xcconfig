@@ -1,0 +1,14 @@
+// Developer ID: the app is signed with a Developer ID Application identity, notarized, and put in a disk image that
+// Sparkle updates from. It is not sandboxed. This distribution is filled in and is what the release workflow builds.
+
+ENABLE_APP_SANDBOX = NO
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEVELOPER_ID $(inherited)
+
+// Release carries the hardened runtime with no exceptions, and never get-task-allow. Debug sets the runtime off in
+// Debug.xcconfig, because an app signed to run locally cannot load Sparkle under it.
+ENABLE_HARDENED_RUNTIME[config=Release] = YES
+CODE_SIGN_INJECT_BASE_ENTITLEMENTS[config=Release] = NO
+
+// The entitlements file. Local.xcconfig sets ENTITLEMENTS_NAME to KeychainAccessGroup, through Scripts/configure, when a
+// keychain access group is set.
+CODE_SIGN_ENTITLEMENTS = App/Entitlements/$(ENTITLEMENTS_NAME).entitlements
