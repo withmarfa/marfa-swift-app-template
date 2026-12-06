@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Writes Config/Local.xcconfig, the ignored file that carries what the repository does not: the team, the keychain access
+# group, and where the app looks for updates. Each value is checked for its shape first; none is printed.
+#
+#   Scripts/configure [file]
+#
+# Reads these from the environment. All are optional, except that a build which updates itself needs the first two.
+#   DOWNLOADS_URL           the https folder the downloads and the appcast are served from, ending in a slash
+#   SPARKLE_ED_PUBLIC_KEY   the base64 of Sparkle's 32-byte public key (DOWNLOADS_URL and this go together)
+#   APPLE_TEAM_ID           the ten-character team identifier
+#   KEYCHAIN_ACCESS_GROUP   a keychain access group, such as ABCDE12345.com.example.app; it needs a provisioning profile
+set -euo pipefail
+
+file="${1:-$(cd "$(dirname "$0")/.." && pwd)/Config/Local.xcconfig}"
+lines=()
+
+fail() {
+  echo "::error::$1" >&2
+  exit 1
+}
+
+if [ -n "${APPLE_TEAM_ID:-}" ]; then
+  [[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] || fail "APPLE_TEAM_ID is not a team identifier."
+  lines+=("DEVELOPMENT_TEAM = $APPLE_TEAM_ID")
+fi
+
+if [ -n "${KEYCHAIN_ACCESS_GROUP:-}" ]; then
+  [[ "$KEYCHAIN_ACCESS_GROUP" =~ ^[A-Z0-9]{10}\.[A-Za-z0-9.-]+$ ]] \
+    || fail "KEYCHAIN_ACCESS_GROUP is not a team identifier, a dot and a reverse-domain name."
+  lines+=("KEYCHAIN_ACCESS_GROUP = $KEYCHAIN_ACCESS_GROUP")
+  lines+=("ENTITLEMENTS_NAME = KeychainAccessGroup")
+fi
+
+if [ -n "${DOWNLOADS_URL:-}" ] || [ -n "${SPARKLE_ED_PUBLIC_KEY:-}" ]; then
+  [[ "${DOWNLOADS_URL:-}" =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*/$ ]] \
+    || fail "DOWNLOADS_URL is not an https folder address ending in a slash."
+  [[ "${SPARKLE_ED_PUBLIC_KEY:-}" =~ ^[A-Za-z0-9+/]{43}=$ ]] \
+    || fail "SPARKLE_ED_PUBLIC_KEY is not the base64 of a 32-byte Ed25519 public key."
+  # An xcconfig reads // as a comment, so the scheme's slashes are written around an empty expansion.
+  lines+=("UPDATE_FEED_URL = https:/\$()/${DOWNLOADS_URL#https://}appcast.xml")
+  lines+=("UPDATE_PUBLIC_KEY = $SPARKLE_ED_PUBLIC_KEY")
+fi
+
+[ ${#lines[@]} -gt 0 ] || fail "Nothing to write: set at least one of DOWNLOADS_URL with SPARKLE_ED_PUBLIC_KEY, APPLE_TEAM_ID or KEYCHAIN_ACCESS_GROUP."
+
+(
+  umask 077
+  printf '%s\n' "${lines[@]}" >"$file"
+)
+echo "Wrote ${#lines[@]} settings to $(basename "$file")."

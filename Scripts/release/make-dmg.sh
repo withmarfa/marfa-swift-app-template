@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Makes the disk image: the app beside a link to Applications, on APFS with lzfse compression as Sparkle recommends.
+#
+#   make-dmg.sh <app> <output .dmg>
+set -euo pipefail
+
+app="${1:?app}" dmg="${2:?output disk image}"
+source "$(dirname "$0")/app-info.sh"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+mkdir "$work/image"
+# ditto keeps the app's signature, extended attributes and stapled ticket as they are.
+ditto "$app" "$work/image/$APP_PRODUCT.app"
+ln -s /Applications "$work/image/Applications"
+rm -f "$dmg"
+hdiutil create -volname "$APP_DISPLAY_NAME" -srcfolder "$work/image" -fs APFS -format ULFO -ov "$dmg" >/dev/null
+hdiutil verify "$dmg" >/dev/null
+echo "Made $(basename "$dmg")."
