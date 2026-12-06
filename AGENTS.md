@@ -9,7 +9,8 @@ target over two local packages, built for macOS 27 on Apple silicon, signed with
 Run `Scripts/setup --name "My App" --bundle-id com.example.my-app` once, in a copy of the template. It renames the app
 (the placeholders are `MarfaApp`, `Marfa App` and `com.example.marfa-app`), picks the distribution, replaces
 `README.md` and deletes its own test. Everything below then describes your app. Changes to the template itself keep the
-placeholders, keep `Scripts/test_setup.py` passing, and name nothing that belongs to one app.
+placeholders, keep `Scripts/test_setup.py` passing (it also checks that every package's test target is in the
+workspace scheme), and name nothing that belongs to one app.
 
 <!-- template-only:end -->
 ## Layout
@@ -22,7 +23,7 @@ placeholders, keep `Scripts/test_setup.py` passing, and name nothing that belong
 | `Config/` | The build settings: `Base`, `Debug` and `Release`, and `Distribution/`. `Config/Local.xcconfig` is git-ignored. |
 | `Scripts/` | `configure`, `lint.sh`, `check-pins.sh`, `check-build.sh`, the CI scripts and `release/`. |
 | `MarfaApp.xcodeproj` | The Xcode project. It uses synchronized folders, so a new file in `App/` joins the target without a project edit. |
-| `MarfaApp.xcworkspace` | The project and both packages. Its shared scheme, `MarfaApp Tests`, builds the app and runs every package's tests in one build (the project's `MarfaApp` scheme is the one to run and archive; the names differ because `xcodebuild` cannot tell two schemes of one name apart). A project alone cannot run a local package's tests, so a new package or test target is added to the workspace and to that scheme's build and test actions (`Scripts/test_setup.py` checks that each one is). |
+| `MarfaApp.xcworkspace` | The project and both packages. Its shared scheme, `MarfaApp Tests`, builds the app and runs every package's tests in one build (the project's `MarfaApp` scheme is the one to run and archive; the names differ because `xcodebuild` cannot tell two schemes of one name apart). A project alone cannot run a local package's tests, so a new package or test target is added to the workspace and to that scheme's build and test actions. |
 
 ## Rules for the code
 
@@ -98,11 +99,12 @@ in Debug only. `Scripts/check-build.sh` holds the Debug build to what a build fr
 
 The `release` environment needs a required reviewer and a deployment rule that admits only `v*` tags. A tag ruleset must
 also limit who can create `v*` tags: the environment admits any such tag, and a tag's own workflow decides what runs. The
-`gh api` commands for both are in the README and in the output of `Scripts/setup`. The environment holds these secrets: `APPLE_DEVELOPER_ID_P12`,
-`APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY`, `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`, `APPLE_TEAM_ID`,
-`SPARKLE_ED_PRIVATE_KEY`, `SPARKLE_ED_PUBLIC_KEY`, `DOWNLOADS_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
-`R2_S3_ENDPOINT` and `R2_BUCKET`. For a keychain access group it also needs `KEYCHAIN_ACCESS_GROUP` and
-`PROVISIONING_PROFILE_ID`; the workflow fetches that profile with the notary key. Never print a value.
+`gh api` commands for both are in the [template's README](https://github.com/withmarfa/marfa-swift-app-template#release).
+The environment holds these secrets: `APPLE_DEVELOPER_ID_P12`, `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY`,
+`APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`, `APPLE_TEAM_ID`, `SPARKLE_ED_PRIVATE_KEY`, `SPARKLE_ED_PUBLIC_KEY`,
+`DOWNLOADS_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_S3_ENDPOINT` and `R2_BUCKET`. For a keychain access group
+it also needs `KEYCHAIN_ACCESS_GROUP` and `PROVISIONING_PROFILE_ID`; the workflow fetches that profile with the notary key.
+Never print a value.
 
 ## Code Review Rules
 
