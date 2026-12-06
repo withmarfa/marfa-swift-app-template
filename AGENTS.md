@@ -99,13 +99,12 @@ in Debug only. `Scripts/check-build.sh` holds the Debug build to what a build fr
 
 The `release` environment needs a required reviewer and a deployment rule that admits only `v*` tags. A tag ruleset must
 also limit who can create `v*` tags: the environment admits any such tag, and a tag's own workflow decides what runs. The
-`gh api` commands for both are in the
-[template's README](https://github.com/withmarfa/marfa-swift-app-template#release). The environment holds these secrets:
-`APPLE_DEVELOPER_ID_P12`,
-`APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY`, `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`, `APPLE_TEAM_ID`,
-`SPARKLE_ED_PRIVATE_KEY`, `SPARKLE_ED_PUBLIC_KEY`, `DOWNLOADS_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
-`R2_S3_ENDPOINT` and `R2_BUCKET`. For a keychain access group it also needs `KEYCHAIN_ACCESS_GROUP` and
-`PROVISIONING_PROFILE_ID`; the workflow fetches that profile with the notary key. Never print a value.
+`gh api` commands for both are in the [template's README](https://github.com/withmarfa/marfa-swift-app-template#release).
+The environment holds these secrets: `APPLE_DEVELOPER_ID_P12`, `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY`,
+`APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`, `APPLE_TEAM_ID`, `SPARKLE_ED_PRIVATE_KEY`, `SPARKLE_ED_PUBLIC_KEY`,
+`DOWNLOADS_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_S3_ENDPOINT` and `R2_BUCKET`. For a keychain access group
+it also needs `KEYCHAIN_ACCESS_GROUP` and `PROVISIONING_PROFILE_ID`; the workflow fetches that profile with the notary key.
+Never print a value.
 
 ## Code Review Rules
 
