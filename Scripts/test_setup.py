@@ -111,6 +111,42 @@ class SetupTests(unittest.TestCase):
                 self.assertEqual(self.invoke(*arguments).returncode, 1)
                 self.assertEqual(snapshot(self.copy), before)
 
+    def test_refuses_a_product_that_is_the_name_of_a_module_the_app_imports(self) -> None:
+        before = snapshot(self.copy)
+        for module in ("Marfa", "MarfaAPI", "MarfaTypes", "MarfaTesting", "MarfaConnection", "Updates", "Sparkle", "SwiftUI", "Foundation"):
+            with self.subTest(module=module):
+                by_product = self.invoke("--name", NAME, "--bundle-id", BUNDLE_ID, "--product", module)
+                self.assertEqual(by_product.returncode, 1)
+                self.assertIn("a module the app imports", by_product.stderr)
+                self.assertEqual(snapshot(self.copy), before)
+        # The default product is the name without spaces, so a name can collide too, whatever its case.
+        for name in ("Marfa", "Sparkle", "swift ui", "Updates"):
+            with self.subTest(name=name):
+                by_name = self.invoke("--name", name, "--bundle-id", BUNDLE_ID)
+                self.assertEqual(by_name.returncode, 1)
+                self.assertIn("a module the app imports", by_name.stderr)
+                self.assertEqual(snapshot(self.copy), before)
+
+    def test_a_name_that_only_starts_like_a_module_is_fine(self) -> None:
+        self.assertEqual(self.invoke("--name", "Marfa Notes", "--bundle-id", BUNDLE_ID).returncode, 0)
+
+    def test_says_how_to_guard_the_release_environment_and_the_tags(self) -> None:
+        result = self.run_setup()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for expected in (
+            "required reviewer", "match `v*`", "environments/release/deployment-branch-policies", "type=tag",
+            "rulesets", '"target":"tag"', "refs/tags/v*", '"type":"creation"',
+        ):
+            self.assertIn(expected, result.stdout)
+
+    def test_the_readme_gives_the_same_commands_as_the_setup_output(self) -> None:
+        readme = (ROOT / "README.md").read_text()
+        setup = (ROOT / "Scripts/setup").read_text()
+        for line in setup.splitlines():
+            stripped = line.strip()
+            if stripped.startswith(("gh api", "repo=$(", '{"')):
+                self.assertIn(stripped, readme, "the README lacks a command the setup output gives")
+
     def test_distribution_include_follows_the_choice(self) -> None:
         self.assertEqual(self.run_setup("--distribution", "developer-id").returncode, 0)
         base = (self.copy / "Config/Base.xcconfig").read_text()

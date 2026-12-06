@@ -77,10 +77,14 @@ once). The roll-up is `Draft CI` on a draft, `Held CI` for Dependabot and `Full 
 ## Releasing
 
 A `v*` tag runs `release.yml`. The tag must be on `main`. `vX.Y.Z` is a release and `vX.Y.Z-rcN` a candidate, which goes
-to the appcast's `beta` channel and not to the stable download. A pull request that changes the workflow, `Scripts/release/`,
-`Config/` or `App/Info.plist` runs the same steps as a dry run with ad hoc signing and a throwaway key, and publishes nothing.
+to the appcast's `beta` channel and not to the stable download. A manual run of the workflow is a dry run with ad hoc signing
+and a throwaway key, and publishes nothing. A pull request that changes the workflow, `Scripts/release/`, `Config/` or
+`App/Info.plist` runs no release workflow: `Build and test`, the one macOS job, archives Release ad hoc and runs
+`Scripts/release/verify-app.sh adhoc` on it, as `Scripts/ci-changes.sh` decides.
 
-The `release` environment holds these secrets, and only a `v*` tag may use it: `APPLE_DEVELOPER_ID_P12`,
+The `release` environment needs a required reviewer and a deployment rule that admits only `v*` tags. A tag ruleset must
+also limit who can create `v*` tags: the environment admits any such tag, and a tag's own workflow decides what runs. The
+`gh api` commands for both are in the README and in the output of `Scripts/setup`. The environment holds these secrets: `APPLE_DEVELOPER_ID_P12`,
 `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY`, `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`, `APPLE_TEAM_ID`,
 `SPARKLE_ED_PRIVATE_KEY`, `SPARKLE_ED_PUBLIC_KEY`, `DOWNLOADS_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
 `R2_S3_ENDPOINT` and `R2_BUCKET`. For a keychain access group it also needs `KEYCHAIN_ACCESS_GROUP` and

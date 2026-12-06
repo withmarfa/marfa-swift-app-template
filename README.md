@@ -98,8 +98,27 @@ that goes to the `beta` channel of the appcast and not to the stable download. T
 
 To set up releases:
 
-1. Create a GitHub environment named `release`, allow only tags that match `v*` to use it, and add a required reviewer.
+1. Create the `release` environment with yourself as a required reviewer, and let only tags that match `v*` deploy to it:
+
+   ```sh
+   repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+   gh api -X PUT "repos/$repo/environments/release" --input - <<JSON
+   {"reviewers":[{"type":"User","id":$(gh api user --jq .id)}],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+   JSON
+   gh api -X POST "repos/$repo/environments/release/deployment-branch-policies" -f name='v*' -f type=tag
+   ```
+
    Without the reviewer, anyone who can push a `v*` tag can run a workflow of their own with the environment's secrets.
+1. Add a tag ruleset so that only repository admins can create, move or delete a `v*` tag. The environment admits any
+   `v*` tag, and a tag's own workflow decides what runs, so without the ruleset anyone with write access can reach the
+   secrets by pushing a tag:
+
+   ```sh
+   gh api -X POST "repos/$repo/rulesets" --input - <<'JSON'
+   {"name":"Release tags","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*"],"exclude":[]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}],"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}
+   JSON
+   ```
+
 1. Add these secrets to the environment:
 
    | Secret | Meaning |
@@ -128,8 +147,11 @@ The workflow builds and signs the app, notarizes it, makes a disk image, signs t
 and uploads the files. It uploads the disk image first and the appcast last, so the feed never names a file that isn't
 there yet.
 
-A pull request that changes the release workflow, `Scripts/release/`, `Config/` or `App/Info.plist` runs the same steps as
-a dry run: ad hoc signing, a throwaway Sparkle key, a fixture feed and no upload. The dry run reads no secret.
+To rehearse a release without publishing, run the **Release** workflow by hand (**Actions > Release > Run workflow**). It
+runs the same steps as a dry run: ad hoc signing, a throwaway Sparkle key, a fixture feed and no upload, and it reads no
+secret. A pull request that changes the release workflow, `Scripts/release/`, `Config/` or `App/Info.plist` runs the
+part that needs no secret inside **Build and test**: it archives Release signed ad hoc and checks the app against what a
+release promises.
 
 ## Continuous integration
 
@@ -139,6 +161,7 @@ a dry run: ad hoc signing, a throwaway Sparkle key, a fixture feed and no upload
 - **Lint Swift** and **Lint workflows and scripts** run on Linux. They check formatting, run actionlint and ShellCheck,
   check that the dependency pins agree, and run the Python tests.
 - **Build and test** is the only macOS job. It runs each package's tests and builds the Debug and Release configurations.
+  When a change touches what the release reads, it also runs the release scripts' tests and checks an ad hoc archive.
 - **Full CI** is the roll-up to require in a branch ruleset. On a draft it's named **Draft CI**.
 
 Add a ruleset that requires **Full CI** and **Pull request description**. `pr-description.yml` checks that a pull request body

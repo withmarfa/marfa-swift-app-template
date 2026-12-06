@@ -34,6 +34,32 @@ MARKER = "Scripts/setup rewrites the three names below"
 MARKER_REPLACEMENT = "Scripts/setup rewrote the three names below"
 STALE_INCLUDE_NOTE = " Scripts/setup rewrites this line."
 
+# Modules the app and its packages import. A product of the same name makes `import <name>` ambiguous, so it is refused.
+IMPORTED_MODULES = {
+    "AppKit", "AuthenticationServices", "Dispatch", "Foundation", "Marfa", "MarfaAPI", "MarfaConnection", "MarfaTesting",
+    "MarfaTypes", "Observation", "Sparkle", "Swift", "SwiftUI", "Synchronization", "Testing", "Updates",
+}
+
+# What the person does once, in GitHub, before the first tag. `README.md` holds the same commands.
+RELEASE_SETUP = """Before the first release, set up GitHub once (the README's Release section has the same steps).
+
+1. Create the `release` environment with you as required reviewer, and let only tags that match `v*` deploy to it:
+
+repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+gh api -X PUT "repos/$repo/environments/release" --input - <<JSON
+{"reviewers":[{"type":"User","id":$(gh api user --jq .id)}],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+JSON
+gh api -X POST "repos/$repo/environments/release/deployment-branch-policies" -f name='v*' -f type=tag
+
+2. Add a tag ruleset so only repository admins can create, move or delete a `v*` tag. The environment admits any `v*` tag,
+   and a tag's own workflow decides what runs, so without this anyone with write access could reach the secrets:
+
+gh api -X POST "repos/$repo/rulesets" --input - <<'JSON'
+{"name":"Release tags","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*"],"exclude":[]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}],"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}
+JSON
+
+3. Add the environment's secrets, which the README lists."""
+
 DISTRIBUTIONS = {"developer-id": "DeveloperID", "app-store": "AppStore"}
 INCLUDE = re.compile(r'^#include "Distribution/[A-Za-z]+\.xcconfig"$', re.MULTILINE)
 
@@ -75,6 +101,11 @@ def default_product(name: str) -> str:
 
 
 def validate(name: str, bundle_id: str, product: str) -> None:
+    if product.casefold() in {module.casefold() for module in IMPORTED_MODULES}:
+        raise SetupError(
+            f"--product '{product}' is the name of a module the app imports, so `import {product}` would be ambiguous. "
+            "Pass --product to choose another name."
+        )
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 .-]{0,62}", name):
         raise SetupError("--name must start with a letter or digit and use only letters, digits, spaces, . and -.")
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,62}", product):
@@ -176,6 +207,8 @@ def run(argv: list[str], root: Path = ROOT) -> None:
 
     print(f"{name} is set up: {product}.xcodeproj, scheme {product}, bundle identifier {bundle_id}, {args.distribution}.")
     print("Next: Scripts/check-pins.sh, then build the scheme in Xcode or with xcodebuild.")
+    print()
+    print(RELEASE_SETUP)
 
 
 def remove_empty_directories(directory: Path) -> None:
