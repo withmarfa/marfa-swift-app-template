@@ -12,11 +12,11 @@ struct ContentView: View {
                 ConnectionView(root: root, connection: connection)
             } else {
                 #if DEBUG
-                    ContentUnavailableView(
-                        "No Marfa to open", systemImage: "externaldrive.badge.xmark",
-                        description: Text(root.problem ?? "Set MARFA_API_URL and MARFA_API_KEY."))
+                ContentUnavailableView(
+                    "No Marfa to open", systemImage: "externaldrive.badge.xmark",
+                    description: Text(root.problem ?? "Set MARFA_API_URL and MARFA_API_KEY."))
                 #else
-                    AddressForm(root: root)
+                AddressForm(root: root)
                 #endif
             }
         }
@@ -71,29 +71,29 @@ private struct ConnectionView: View {
 }
 
 #if !DEBUG
-    /// Asks for the address of the Marfa to open.
-    private struct AddressForm: View {
-        let root: AppRoot
-        @State private var address = ""
-        @State private var isInvalid = false
+/// Asks for the address of the Marfa to open.
+private struct AddressForm: View {
+    let root: AppRoot
+    @State private var address = ""
+    @State private var isInvalid = false
 
-        var body: some View {
-            Form {
-                TextField("Marfa address", text: $address, prompt: Text("marfa.example.com"))
-                    .onSubmit(submit)
-                if isInvalid {
-                    Text("That is not an address the app can open.").foregroundStyle(.red)
-                }
-                Button("Connect", action: submit)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty)
+    var body: some View {
+        Form {
+            TextField("Marfa address", text: $address, prompt: Text("marfa.example.com"))
+                .onSubmit(submit)
+            if isInvalid {
+                Text("That is not an address the app can open.").foregroundStyle(.red)
             }
-            .formStyle(.grouped)
-            .padding()
+            Button("Connect", action: submit)
+                .keyboardShortcut(.defaultAction)
+                .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty)
         }
-
-        private func submit() {
-            isInvalid = !root.connect(to: address)
-        }
+        .formStyle(.grouped)
+        .padding()
     }
+
+    private func submit() {
+        isInvalid = !root.connect(to: address)
+    }
+}
 #endif

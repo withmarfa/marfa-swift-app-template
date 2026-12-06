@@ -100,7 +100,9 @@ public final class Connection {
         }
     }
 
-    /// Signs in through the browser, then opens the copy. A key connection has nothing to sign in to.
+    /// Signs in through the browser, then opens the copy.
+    ///
+    /// A key connection has nothing to sign in to.
     public func signIn(using session: WebAuthenticationSession) async {
         guard !isConnecting, let authorization else { return }
         state = .connecting

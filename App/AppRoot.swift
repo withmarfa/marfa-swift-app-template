@@ -12,7 +12,9 @@ import Updates
 final class AppRoot {
     /// The connection to the Marfa the app shows, once there is one.
     private(set) var connection: Connection?
-    /// The updater, or nil where the build carries no feed or key. A Debug build has none.
+    /// The updater, or nil where the build carries no feed or key.
+    ///
+    /// A Debug build has none.
     let updater: AppUpdater?
     /// Why the app could not make its connection, for the person to read.
     private(set) var problem: String?
@@ -32,25 +34,25 @@ final class AppRoot {
         keychainAccessGroup = bundle.object(forInfoDictionaryKey: "KeychainAccessGroup") as? String
 
         #if DEVELOPER_ID && !DEBUG
-            updater = AppUpdater.standard(info: bundle.infoDictionary, defaults: defaults)
+        updater = AppUpdater.standard(info: bundle.infoDictionary, defaults: defaults)
         #else
-            updater = nil
+        updater = nil
         #endif
 
         #if DEBUG
-            // A Debug build signs in with the key from `MARFA_API_URL` and `MARFA_API_KEY`, so it reaches no keychain.
-            do {
-                connection = try Connection.fromEnvironment(environment, stores: stores)
-                if connection == nil {
-                    problem = "Set MARFA_API_URL and MARFA_API_KEY in the scheme's environment, then run again."
-                }
-            } catch {
-                problem = error.localizedDescription
+        // A Debug build signs in with the key from `MARFA_API_URL` and `MARFA_API_KEY`, so it reaches no keychain.
+        do {
+            connection = try Connection.fromEnvironment(environment, stores: stores)
+            if connection == nil {
+                problem = "Set MARFA_API_URL and MARFA_API_KEY in the scheme's environment, then run again."
             }
+        } catch {
+            problem = error.localizedDescription
+        }
         #else
-            if let last = defaults.string(forKey: Self.lastAddressKey) {
-                _ = connect(to: last)
-            }
+        if let last = defaults.string(forKey: Self.lastAddressKey) {
+            _ = connect(to: last)
+        }
         #endif
     }
 
@@ -66,38 +68,38 @@ final class AppRoot {
     }
 
     #if !DEBUG
-        /// What the app asks the Marfa for at sign-in: read access to content, which is enough to show it.
-        ///
-        /// To look after the owner's whole Marfa, as an owner's app does, change this line to
-        /// `.owner(name: bundleDisplayName, redirect: redirect)`, which asks for `OwnerAccess`.
-        private func client(redirect: URL?) -> Authorization.Client {
-            Authorization.Client(name: bundleDisplayName, redirect: redirect, scopes: ["content:read"])
-        }
+    /// What the app asks the Marfa for at sign-in: read access to content, which is enough to show it.
+    ///
+    /// To look after the owner's whole Marfa, as an owner's app does, change this line to
+    /// `.owner(name: bundleDisplayName, redirect: redirect)`, which asks for `OwnerAccess`.
+    private func client(redirect: URL?) -> Authorization.Client {
+        Authorization.Client(name: bundleDisplayName, redirect: redirect, scopes: ["content:read"])
+    }
 
-        private var bundleDisplayName: String {
-            Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? bundleIdentifier
-        }
+    private var bundleDisplayName: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? bundleIdentifier
+    }
 
-        /// Makes the connection to the Marfa at `text`, remembers the address and starts opening it.
-        ///
-        /// - Returns: Whether `text` is an address the app can use.
-        @discardableResult
-        func connect(to text: String) -> Bool {
-            guard let address = Self.address(from: text),
-                let redirect = AppKeychain.redirect(bundleIdentifier: bundleIdentifier)
-            else { return false }
-            defaults.set(address.absoluteString, forKey: Self.lastAddressKey)
-            let connection = Connection(
-                address: address,
-                method: .browser(
-                    client(redirect: redirect),
-                    keychain: AppKeychain.keychain(accessGroup: keychainAccessGroup),
-                    service: bundleIdentifier),
-                stores: stores)
-            self.connection = connection
-            Task { await connection.open() }
-            return true
-        }
+    /// Makes the connection to the Marfa at `text`, remembers the address and starts opening it.
+    ///
+    /// - Returns: Whether `text` is an address the app can use.
+    @discardableResult
+    func connect(to text: String) -> Bool {
+        guard let address = Self.address(from: text),
+            let redirect = AppKeychain.redirect(bundleIdentifier: bundleIdentifier)
+        else { return false }
+        defaults.set(address.absoluteString, forKey: Self.lastAddressKey)
+        let connection = Connection(
+            address: address,
+            method: .browser(
+                client(redirect: redirect),
+                keychain: AppKeychain.keychain(accessGroup: keychainAccessGroup),
+                service: bundleIdentifier),
+            stores: stores)
+        self.connection = connection
+        Task { await connection.open() }
+        return true
+    }
     #endif
 
     /// The address a person typed, with `https://` added when they left the scheme out.

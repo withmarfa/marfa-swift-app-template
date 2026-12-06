@@ -1,12 +1,18 @@
 import Foundation
 
-/// What decides whether the app updates itself, and which versions it may be offered. Pure, so a test can run it.
+/// What decides whether the app updates itself, and which versions it may be offered.
+///
+/// It is pure, so a test can run it.
 public enum UpdateSettings {
-    /// The `Info.plist` keys Sparkle reads. The build settings `UPDATE_FEED_URL` and `UPDATE_PUBLIC_KEY` fill them
+    /// The `Info.plist` keys Sparkle reads.
+    ///
+    /// The build settings `UPDATE_FEED_URL` and `UPDATE_PUBLIC_KEY` fill them
     /// through `Config/Local.xcconfig`, so a build without that file carries neither.
     public static let feedKey = "SUFeedURL"
     public static let publicKeyKey = "SUPublicEDKey"
-    /// The defaults key for the person's choice to be offered beta versions. It stays on this Mac.
+    /// The defaults key for the person's choice to be offered beta versions.
+    ///
+    /// It stays on this Mac.
     public static let betaKey = "betaVersions"
     /// The channel a release candidate's appcast item is in.
     public static let betaChannel = "beta"

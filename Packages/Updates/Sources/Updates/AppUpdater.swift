@@ -2,8 +2,10 @@ import Foundation
 import Observation
 import Sparkle
 
-/// The app's updater: Sparkle's standard controller, made once at launch and only for a build that carries a feed and
-/// a public key. A build without them has no updater, so the app shows no update controls.
+/// The app's updater, which wraps Sparkle's standard controller.
+///
+/// It is made once at launch and only for a build that carries a feed and a public key. A build without them has no
+/// updater, so the app shows no update controls.
 @MainActor @Observable
 public final class AppUpdater {
     /// What the last check found, for words in the app's own settings.
@@ -44,7 +46,8 @@ public final class AppUpdater {
         self.controller = controller
         checksAutomatically = controller.updater.automaticallyChecksForUpdates
         channels.owner = self
-        observation = controller.updater.observe(\.canCheckForUpdates, options: [.initial, .new]) { [weak self] updater, _ in
+        observation = controller.updater.observe(\.canCheckForUpdates, options: [.initial, .new]) {
+            [weak self] updater, _ in
             MainActor.assumeIsolated { self?.canCheckForUpdates = updater.canCheckForUpdates }
         }
     }

@@ -41,7 +41,8 @@ struct ConnectionTests {
         let calls = Calls()
         let stores = temporaryRoot()
         let connection = Connection(
-            address: address, method: .key("a-key"), stores: stores, services: calls.services(instanceID: firstInstance))
+            address: address, method: .key("a-key"), stores: stores, services: calls.services(instanceID: firstInstance)
+        )
 
         await connection.open()
 
@@ -74,7 +75,8 @@ struct ConnectionTests {
         let other = "7c6b5a49-3827-4165-8493-a2b1c0d9e8f7"
         let calls = Calls()
         let first = Connection(
-            address: address, method: .key("a-key"), stores: stores, services: calls.services(instanceID: firstInstance))
+            address: address, method: .key("a-key"), stores: stores, services: calls.services(instanceID: firstInstance)
+        )
         let second = Connection(
             address: URL(string: "https://other.example.com")!, method: .key("another-key"), stores: stores,
             services: calls.services(instanceID: other))
@@ -104,9 +106,11 @@ struct ConnectionTests {
     @Test func aBrowserConnectionWithNoKeptSignInAsksForOneAndReachesNoServer() async throws {
         let calls = Calls()
         let client = Authorization.Client(
-            name: "Test", redirect: AppKeychain.redirect(bundleIdentifier: "com.example.test"), scopes: ["content:read"])
+            name: "Test", redirect: AppKeychain.redirect(bundleIdentifier: "com.example.test"), scopes: ["content:read"]
+        )
         let connection = Connection(
-            address: address, method: .browser(client, keychain: MemoryKeychain().keychain, service: "com.example.test"),
+            address: address,
+            method: .browser(client, keychain: MemoryKeychain().keychain, service: "com.example.test"),
             stores: temporaryRoot(), services: calls.services(instanceID: firstInstance))
 
         await connection.open()
@@ -145,7 +149,8 @@ struct KeychainChoiceTests {
     }
 
     @Test func theRedirectIsTheBundleIdentifierAsAScheme() {
-        #expect(AppKeychain.redirect(bundleIdentifier: "com.example.test")?.absoluteString == "com.example.test:/callback")
+        #expect(
+            AppKeychain.redirect(bundleIdentifier: "com.example.test")?.absoluteString == "com.example.test:/callback")
         #expect(AppKeychain.redirect(bundleIdentifier: "com.example.test")?.scheme == "com.example.test")
     }
 }
