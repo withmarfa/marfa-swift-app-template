@@ -47,11 +47,11 @@ final class AppRoot {
                 problem = "Set MARFA_API_URL and MARFA_API_KEY in the scheme's environment, then run again."
             }
         } catch {
-            problem = error.localizedDescription
+            problem = Connection.reason(for: error)
         }
         #else
         if let last = defaults.string(forKey: Self.lastAddressKey) {
-            _ = connect(to: last)
+            try? connect(to: last)
         }
         #endif
     }
@@ -82,12 +82,10 @@ final class AppRoot {
 
     /// Makes the connection to the Marfa at `text`, remembers the address and starts opening it.
     ///
-    /// - Returns: Whether `text` is an address the app can use.
-    @discardableResult
-    func connect(to text: String) -> Bool {
-        guard let address = Self.address(from: text),
-            let redirect = AppKeychain.redirect(bundleIdentifier: bundleIdentifier)
-        else { return false }
+    /// - Throws: `AddressProblem` when `text` is not an address the app can use, with the reason to show.
+    func connect(to text: String) throws(AddressProblem) {
+        let address = try MarfaAddress.parse(text)
+        guard let redirect = AppKeychain.redirect(bundleIdentifier: bundleIdentifier) else { throw .notAnAddress }
         defaults.set(address.absoluteString, forKey: Self.lastAddressKey)
         let connection = Connection(
             address: address,
@@ -98,18 +96,6 @@ final class AppRoot {
             stores: stores)
         self.connection = connection
         Task { await connection.open() }
-        return true
     }
     #endif
-
-    /// The address a person typed, with `https://` added when they left the scheme out.
-    static func address(from text: String) -> URL? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let withScheme = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
-        guard let url = URL(string: withScheme), let host = url.host, !host.isEmpty,
-            url.scheme == "https" || url.scheme == "http"
-        else { return nil }
-        return url
-    }
 }

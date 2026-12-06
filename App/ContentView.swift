@@ -75,14 +75,14 @@ private struct ConnectionView: View {
 private struct AddressForm: View {
     let root: AppRoot
     @State private var address = ""
-    @State private var isInvalid = false
+    @State private var problem: String?
 
     var body: some View {
         Form {
             TextField("Marfa address", text: $address, prompt: Text("marfa.example.com"))
                 .onSubmit(submit)
-            if isInvalid {
-                Text("That is not an address the app can open.").foregroundStyle(.red)
+            if let problem {
+                Text(problem).foregroundStyle(.red)
             }
             Button("Connect", action: submit)
                 .keyboardShortcut(.defaultAction)
@@ -93,7 +93,12 @@ private struct AddressForm: View {
     }
 
     private func submit() {
-        isInvalid = !root.connect(to: address)
+        do {
+            try root.connect(to: address)
+            problem = nil
+        } catch {
+            problem = error.description
+        }
     }
 }
 #endif
