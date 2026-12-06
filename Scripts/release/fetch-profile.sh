@@ -4,12 +4,13 @@
 #
 #   fetch-profile.sh
 #
-# Reads PROVISIONING_PROFILE_ID, APPLE_NOTARY_KEY, APPLE_NOTARY_KEY_ID and APPLE_NOTARY_ISSUER_ID (the same App Store
-# Connect API key that notarizes; its role must allow reading profiles). Appends PROVISIONING_PROFILE_NAME=<name> to
-# $GITHUB_ENV for the steps after, and checks that the profile is a Developer ID profile for the app and is not expired.
+# Reads PROVISIONING_PROFILE_ID, APPLE_TEAM_ID, APPLE_NOTARY_KEY, APPLE_NOTARY_KEY_ID and APPLE_NOTARY_ISSUER_ID (the
+# same App Store Connect API key that notarizes; its role must allow reading profiles), and KEYCHAIN_ACCESS_GROUP when
+# set. Appends PROVISIONING_PROFILE_NAME=<name> to $GITHUB_ENV for the steps after, and checks that the profile is a
+# Developer ID profile for this team and app, is not expired, and allows the group.
 set -euo pipefail
 
-: "${PROVISIONING_PROFILE_ID:?PROVISIONING_PROFILE_ID is not set}"
+: "${PROVISIONING_PROFILE_ID:?PROVISIONING_PROFILE_ID is not set}" "${APPLE_TEAM_ID:?APPLE_TEAM_ID is not set}"
 : "${APPLE_NOTARY_KEY:?APPLE_NOTARY_KEY is not set}" "${APPLE_NOTARY_KEY_ID:?APPLE_NOTARY_KEY_ID is not set}"
 : "${APPLE_NOTARY_ISSUER_ID:?APPLE_NOTARY_ISSUER_ID is not set}"
 source "$(dirname "$0")/app-info.sh"
@@ -57,21 +58,9 @@ PY
 
 name=$(sed -n 1p "$work/profile.txt")
 uuid=$(sed -n 2p "$work/profile.txt")
-# The profile must be for this app: its application identifier ends with the bundle identifier.
+# The profile must be for this team and this app, and allow the group the build set.
 security cms -D -i "$work/profile.provisioningprofile" >"$work/profile.plist"
-identifier=$(/usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.application-identifier" "$work/profile.plist")
-case "$identifier" in
-  *."$APP_BUNDLE_ID") ;;
-  *)
-    echo "::error::The profile is for $identifier, not $APP_BUNDLE_ID."
-    exit 1
-    ;;
-esac
-if [ -n "${KEYCHAIN_ACCESS_GROUP:-}" ]; then
-  groups=$(/usr/libexec/PlistBuddy -c "Print :Entitlements:keychain-access-groups" "$work/profile.plist")
-  grep -Eq "^ *(${KEYCHAIN_ACCESS_GROUP}|[A-Z0-9]{10}\.\*)$" <<<"$groups" \
-    || { echo "::error::The profile does not allow the keychain access group $KEYCHAIN_ACCESS_GROUP."; exit 1; }
-fi
+python3 "$(dirname "$0")/check_profile.py" "$work/profile.plist" "$APP_BUNDLE_ID" "$APPLE_TEAM_ID" "${KEYCHAIN_ACCESS_GROUP:-}"
 
 install_dir="$HOME/Library/MobileDevice/Provisioning Profiles"
 mkdir -p "$install_dir"

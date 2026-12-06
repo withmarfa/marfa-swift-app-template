@@ -2,6 +2,10 @@
 
 import datetime
 import io
+import os
+import plistlib
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,6 +14,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import appcast
+import check_profile
+import newest
 import release_notes
 import version
 
@@ -224,6 +230,221 @@ class AppcastTests(unittest.TestCase):
         self.assertFalse((folder / "out.xml").exists())
 
 
+class NewestReleaseTests(unittest.TestCase):
+    """The stable download is the newest release's: rerunning an old tag must not replace it."""
+
+    def feed(self):
+        return ET.parse(FIXTURES / "feed-existing.xml")
+
+    def test_a_tag_newer_than_the_feed_may_replace_the_stable_download(self):
+        self.assertTrue(newest.is_newest(self.feed(), version.parse("v0.0.59")))
+
+    def test_the_newest_release_rerun_may_replace_it(self):
+        self.assertTrue(newest.is_newest(self.feed(), version.parse("v0.0.58")))
+
+    def test_an_older_release_rerun_may_not(self):
+        self.assertFalse(newest.is_newest(self.feed(), version.parse("v0.0.57")))
+
+    def test_a_candidate_is_judged_by_the_releases_only(self):
+        self.assertFalse(newest.is_newest(self.feed(), version.parse("v0.0.57-rc1")))
+        self.assertTrue(newest.is_newest(self.feed(), version.parse("v0.0.59-rc1")))
+
+    def test_no_feed_yet_means_the_first_release_is_the_newest(self):
+        self.assertTrue(newest.is_newest(None, version.parse("v0.0.1")))
+
+    def test_the_command_prints_the_answer(self):
+        for tag, want in [("v0.0.59", "true"), ("v0.0.57", "false")]:
+            with self.subTest(tag=tag):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(newest.main(["newest.py", str(FIXTURES / "feed-existing.xml"), tag]), 0)
+                self.assertEqual(out.getvalue().strip(), want)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(newest.main(["newest.py", str(FIXTURES / "missing.xml"), "v0.0.1"]), 0)
+        self.assertEqual(out.getvalue().strip(), "true")
+
+    def test_the_command_refuses_a_bad_tag(self):
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(newest.main(["newest.py", str(FIXTURES / "feed-existing.xml"), "v0.0"]), 1)
+
+
+GROUP = "ABCDE12345.com.example.test"
+
+
+class ProfileTests(unittest.TestCase):
+    """What fetch-profile.sh holds a provisioning profile to."""
+
+    TEAM = "ABCDE12345"
+    BUNDLE = "com.example.test"
+
+    def profile(self, groups=(GROUP,), team=None, identifier=None):
+        team = team or self.TEAM
+        return {
+            "TeamIdentifier": [team],
+            "Entitlements": {
+                "com.apple.application-identifier": identifier or f"{team}.{self.BUNDLE}",
+                "keychain-access-groups": list(groups),
+            },
+        }
+
+    def check(self, profile, group=GROUP):
+        return check_profile.problems(profile, self.BUNDLE, self.TEAM, group)
+
+    def test_a_profile_that_names_the_group_passes(self):
+        self.assertEqual(self.check(self.profile()), [])
+
+    def test_this_teams_wildcard_covers_the_group(self):
+        self.assertEqual(self.check(self.profile(groups=[f"{self.TEAM}.*"])), [])
+        self.assertEqual(self.check(self.profile(groups=[f"{self.TEAM}.com.example.*"])), [])
+
+    def test_another_teams_wildcard_does_not(self):
+        self.assertTrue(self.check(self.profile(groups=["ZZZZZ99999.*"])))
+        self.assertTrue(self.check(self.profile(groups=["*"])))
+
+    def test_a_wildcard_that_does_not_reach_the_group_does_not_cover_it(self):
+        self.assertTrue(self.check(self.profile(groups=[f"{self.TEAM}.com.other.*"])))
+
+    def test_the_group_is_compared_as_text_and_not_as_a_pattern(self):
+        # A dot in the group is not "any character", and the group's own punctuation is not a pattern.
+        self.assertTrue(self.check(self.profile(groups=["ABCDE12345.com-example.test"])))
+        self.assertTrue(self.check(self.profile(groups=["ABCDE12345.com.example.tes"])))
+        self.assertEqual(
+            check_profile.problems(self.profile(groups=["ABCDE12345.a+b(c"]), self.BUNDLE, self.TEAM, "ABCDE12345.a+b(c"), []
+        )
+        self.assertTrue(check_profile.problems(self.profile(groups=["ABCDE12345.aab"]), self.BUNDLE, self.TEAM, "ABCDE12345.a+b"))
+
+    def test_a_group_of_another_team_is_refused_even_when_the_profile_names_it(self):
+        group = "ZZZZZ99999.com.example.test"
+        self.assertTrue(self.check(self.profile(groups=[group]), group=group))
+
+    def test_a_profile_of_another_team_is_refused(self):
+        self.assertTrue(self.check(self.profile(team="ZZZZZ99999")))
+
+    def test_a_profile_for_another_app_or_a_wildcard_app_is_refused(self):
+        self.assertTrue(self.check(self.profile(identifier=f"{self.TEAM}.com.example.other")))
+        self.assertTrue(self.check(self.profile(identifier=f"{self.TEAM}.*")))
+        self.assertTrue(self.check(self.profile(identifier=f"ZZZZZ99999.{self.BUNDLE}")))
+
+    def test_without_a_group_only_the_team_and_the_app_are_checked(self):
+        self.assertEqual(self.check(self.profile(groups=[]), group=None), [])
+
+    def test_the_command_prints_each_problem_and_exits_with_one(self):
+        path = Path(tempfile.mkdtemp()) / "profile.plist"
+        path.write_bytes(plistlib.dumps(self.profile(team="ZZZZZ99999")))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(check_profile.main(["check_profile.py", str(path), self.BUNDLE, self.TEAM, GROUP]), 1)
+        self.assertIn("::error::", out.getvalue())
+
+
+@unittest.skipUnless(sys.platform == "darwin" and shutil.which("codesign"), "verify-app.sh reads a signed app, which needs macOS")
+class VerifyAppTests(unittest.TestCase):
+    """verify-app.sh run on a small app signed ad hoc, as the release's dry run signs one."""
+
+    FEED = "https://downloads.example.invalid/app/"
+    KEY = "A" * 43 + "="
+
+    def setUp(self):
+        self.directory = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.directory, ignore_errors=True)
+        names = subprocess.run(["bash", str(HERE / "app-info.sh")], capture_output=True, text=True, check=True).stdout
+        self.bundle_id = dict(line.split("=", 1) for line in names.splitlines())["APP_BUNDLE_ID"]
+
+    def make_app(self, group_in_plist="", entitlement_groups=None, public_key=None, profile=False):
+        app = self.directory / "Test.app"
+        shutil.rmtree(app, ignore_errors=True)
+        (app / "Contents/MacOS").mkdir(parents=True)
+        shutil.copy("/usr/bin/true", app / "Contents/MacOS/Test")
+        info = {
+            "CFBundleIdentifier": self.bundle_id, "CFBundleExecutable": "Test", "CFBundlePackageType": "APPL",
+            "CFBundleShortVersionString": "1.2.3", "CFBundleVersion": "10200399",
+            "SUVerifyUpdateBeforeExtraction": True, "SUEnableAutomaticChecks": True,
+            "SUPublicEDKey": public_key or self.KEY, "SUFeedURL": self.FEED + "appcast.xml",
+            "KeychainAccessGroup": group_in_plist,
+        }
+        (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
+        if profile:
+            (app / "Contents/embedded.provisionprofile").write_bytes(b"profile")
+        command = ["codesign", "--force", "--sign", "-", "--options", "runtime"]
+        if entitlement_groups is not None:
+            entitlements = self.directory / "entitlements.plist"
+            entitlements.write_bytes(plistlib.dumps({"keychain-access-groups": entitlement_groups}))
+            command += ["--entitlements", str(entitlements)]
+        subprocess.run([*command, str(app)], capture_output=True, check=True)
+        return app
+
+    def verify(self, app, mode="adhoc", group=None, **environment):
+        env = {key: value for key, value in os.environ.items() if key not in ("KEYCHAIN_ACCESS_GROUP", "SPARKLE_ED_PUBLIC_KEY")}
+        if group:
+            env["KEYCHAIN_ACCESS_GROUP"] = group
+        if mode == "signed":
+            env.update(APPLE_TEAM_ID="ABCDE12345", DOWNLOADS_URL=self.FEED, SPARKLE_ED_PUBLIC_KEY=self.KEY)
+        env.update(environment)
+        return subprocess.run(
+            ["bash", str(HERE / "verify-app.sh"), str(app), "1.2.3", "10200399", mode],
+            capture_output=True, text=True, env=env, check=False,
+        )
+
+    def test_an_app_with_no_group_and_none_set_passes(self):
+        result = self.verify(self.make_app())
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_an_app_with_the_group_the_build_set_passes_ad_hoc_without_a_profile(self):
+        app = self.make_app(group_in_plist=GROUP, entitlement_groups=[GROUP])
+        result = self.verify(app, group=GROUP)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_group_the_app_names_but_the_build_did_not_set_is_refused(self):
+        app = self.make_app(group_in_plist=GROUP, entitlement_groups=[GROUP])
+        result = self.verify(app)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("KeychainAccessGroup in Info.plist is not the group the build set", result.stdout)
+
+    def test_a_group_the_build_set_but_the_app_does_not_name_is_refused(self):
+        app = self.make_app(entitlement_groups=[GROUP])
+        result = self.verify(app, group=GROUP)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("KeychainAccessGroup in Info.plist is not the group the build set", result.stdout)
+
+    def test_an_entitlement_naming_another_group_is_refused(self):
+        app = self.make_app(group_in_plist=GROUP, entitlement_groups=["ABCDE12345.com.example.other"])
+        result = self.verify(app, group=GROUP)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("entitlement is not exactly the group the build set", result.stdout)
+
+    def test_an_entitlement_naming_more_than_the_group_is_refused(self):
+        app = self.make_app(group_in_plist=GROUP, entitlement_groups=[GROUP, "ABCDE12345.com.example.other"])
+        result = self.verify(app, group=GROUP)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("entitlement is not exactly the group the build set", result.stdout)
+
+    def test_the_entitlement_without_a_group_set_is_refused(self):
+        app = self.make_app(entitlement_groups=[GROUP])
+        result = self.verify(app)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("the build set no group", result.stdout)
+
+    def test_a_signed_app_with_a_group_needs_its_provisioning_profile(self):
+        without = self.verify(self.make_app(group_in_plist=GROUP, entitlement_groups=[GROUP]), "signed", group=GROUP)
+        self.assertIn("no embedded provisioning profile", without.stdout)
+        with_profile = self.verify(
+            self.make_app(group_in_plist=GROUP, entitlement_groups=[GROUP], profile=True), "signed", group=GROUP
+        )
+        self.assertNotIn("no embedded provisioning profile", with_profile.stdout)
+
+    def test_a_signed_app_must_trust_the_release_key(self):
+        other = "B" * 43 + "="
+        result = self.verify(self.make_app(public_key=other), "signed")
+        self.assertIn("SUPublicEDKey is not the release's public key", result.stdout)
+        result = self.verify(self.make_app(), "signed")
+        self.assertNotIn("SUPublicEDKey is not the release's public key", result.stdout)
+
+    def test_an_ad_hoc_app_may_carry_any_key(self):
+        result = self.verify(self.make_app(public_key="B" * 43 + "="))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
 class ReleaseNotesTests(unittest.TestCase):
     def test_lists_what_a_person_notices_by_section_and_leaves_out_the_rest(self):
         subjects = [
@@ -259,6 +480,39 @@ class ReleaseNotesTests(unittest.TestCase):
     def test_the_notes_read_as_html_in_the_appcast(self):
         html_text = appcast.notes_to_html(release_notes.notes(["feat(app): add <b> & \"quotes\" (#9)"]))
         self.assertEqual(html_text, "<h3>New</h3><ul><li>Add &lt;b&gt; &amp; &quot;quotes&quot;</li></ul>")
+
+
+class ReleaseWorkflowTests(unittest.TestCase):
+    """What release.yml must keep, read as text: no YAML parser is needed for these."""
+
+    def setUp(self):
+        self.text = (HERE.parent.parent / ".github/workflows/release.yml").read_text()
+
+    def test_the_repository_token_is_given_to_the_step_that_creates_the_release_only(self):
+        publish = self.text[self.text.index("\n  publish:"):self.text.index("\n  dry-run-appcast:")]
+        job_env = publish[publish.index("\n    env:"):publish.index("\n    steps:")]
+        self.assertNotIn("GH_TOKEN", job_env)
+        self.assertEqual(publish.count("GH_TOKEN"), 1)
+        step = publish[publish.index("- name: Create the GitHub release"):publish.index("- name: Build the appcast")]
+        self.assertIn("GH_TOKEN: ${{ github.token }}", step)
+
+    def test_the_stable_download_is_replaced_only_by_the_newest_release(self):
+        upload = self.text[self.text.index("- name: Upload to the downloads bucket"):self.text.index("\n  dry-run-appcast:")]
+        guard = upload.index("newest.py")
+        self.assertLess(guard, upload.index('"$APP_PRODUCT.dmg"'))
+        self.assertLess(upload.index('"$APP_PRODUCT.dmg"'), upload.index("appcast.xml application/xml"))
+
+    def test_a_pull_request_never_starts_it_and_a_dry_run_is_on_demand(self):
+        triggers = self.text[self.text.index("\non:"):self.text.index("\nconcurrency:")]
+        self.assertNotIn("pull_request", triggers)
+        self.assertIn("workflow_dispatch:", triggers)
+        self.assertIn("tags: ['v*']", triggers)
+
+    def test_the_verify_step_and_the_profile_step_get_what_they_compare(self):
+        verify = self.text[self.text.index("- name: Verify the app"):self.text.index("- name: Notarize and staple the app")]
+        self.assertIn("SPARKLE_ED_PUBLIC_KEY: ${{ github.event_name == 'push' && secrets.SPARKLE_ED_PUBLIC_KEY || '' }}", verify)
+        fetch = self.text[self.text.index("- name: Fetch the provisioning profile"):self.text.index("- name: Archive\n")]
+        self.assertIn("APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}", fetch)
 
 
 if __name__ == "__main__":

@@ -9,25 +9,18 @@ name: Release
 #   image goes first and the appcast last, so the feed never names a file that is not there yet.
 # - `build` and `publish` run in the `release` environment, which holds every secret and admits only `v*` tags. The values
 #   are validated and never printed.
-# - A pull request that changes this workflow, `Scripts/release/`, `Config/` or `App/Info.plist`, and a manual run, make a
-#   dry run: the same steps with ad hoc signing and a throwaway Sparkle key, which skip the export, notarizing and the
-#   upload, build the appcast from a fixture feed and keep the disk image and the appcast as the `dry-run` artifact. A dry
-#   run reads no secret. The project file is left out: most app changes touch it, and `ci.yml` builds Release.
+# - A manual run makes a dry run: the same steps with ad hoc signing and a throwaway Sparkle key, which skip the export,
+#   notarizing and the upload, build the appcast from a fixture feed and keep the disk image and the appcast as the
+#   `dry-run` artifact. A dry run reads no secret and holds no environment. A pull request that changes what this reads
+#   gets only the part `ci.yml`'s one macOS job runs: an ad hoc archive held to `verify-app.sh`.
 on:
   push:
     tags: ['v*']
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - .github/workflows/release.yml
-      - Scripts/release/**
-      - App/Info.plist
-      - Config/**
   workflow_dispatch:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -35,7 +28,6 @@ permissions:
 jobs:
   build:
     name: Build, sign and notarize
-    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: xcode-27
     timeout-minutes: 90
     environment: ${{ github.event_name == 'push' && 'release' || '' }}
@@ -145,6 +137,7 @@ jobs:
       - name: Fetch the provisioning profile
         if: ${{ github.event_name == 'push' && env.KEYCHAIN_ACCESS_GROUP != '' }}
         env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
           APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
           APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
@@ -181,6 +174,7 @@ jobs:
         env:
           APPLE_TEAM_ID: ${{ github.event_name == 'push' && secrets.APPLE_TEAM_ID || '' }}
           DOWNLOADS_URL: ${{ github.event_name == 'push' && secrets.DOWNLOADS_URL || '' }}
+          SPARKLE_ED_PUBLIC_KEY: ${{ github.event_name == 'push' && secrets.SPARKLE_ED_PUBLIC_KEY || '' }}
           MODE: ${{ github.event_name == 'push' && 'signed' || 'adhoc' }}
           VERSION: ${{ steps.release.outputs.version }}
           BUILD: ${{ steps.release.outputs.build }}
@@ -246,7 +240,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: release
-    # Publishing reads the live appcast and writes it back, so two tags never publish at once.
+    # Publishing reads the live appcast and writes it back, so two tags never publish at once. A group holds one running
+    # and one pending run, so a third tag pushed meanwhile cancels the pending one: rerun that tag.
     concurrency:
       group: release-publish
       cancel-in-progress: false
@@ -260,7 +255,6 @@ jobs:
       CANDIDATE: ${{ needs.build.outputs.candidate }}
       FILE: ${{ needs.build.outputs.file }}
       GH_REPO: ${{ github.repository }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -284,6 +278,8 @@ jobs:
 
       # A rebuilt tag finds its release and replaces the disk image and the notes on it.
       - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           dmg="$RUNNER_TEMP/artifacts/$FILE"
           notes="$RUNNER_TEMP/artifacts/notes.md"
@@ -320,10 +316,15 @@ jobs:
           # The versioned disk image first, and held to what is served before anything points at it.
           bash Scripts/release/upload-r2.sh "$dmg" "$FILE" application/x-apple-diskimage "public, max-age=31536000, immutable"
           bash Scripts/release/verify-public.sh "${DOWNLOADS_URL}${FILE}" "$dmg"
-          # The stable download for a website is a release's alone.
+          # The stable download for a website is a release's alone, and the newest release's: rerunning an old tag
+          # rebuilds its own files and leaves the stable one on the newest.
           if [ "$CANDIDATE" != true ]; then
-            bash Scripts/release/upload-r2.sh "$dmg" "$APP_PRODUCT.dmg" application/x-apple-diskimage no-cache
-            bash Scripts/release/verify-public.sh "${DOWNLOADS_URL}$APP_PRODUCT.dmg" "$dmg"
+            if [ "$(python3 Scripts/release/newest.py "$RUNNER_TEMP/live.xml" "$TAG")" = true ]; then
+              bash Scripts/release/upload-r2.sh "$dmg" "$APP_PRODUCT.dmg" application/x-apple-diskimage no-cache
+              bash Scripts/release/verify-public.sh "${DOWNLOADS_URL}$APP_PRODUCT.dmg" "$dmg"
+            else
+              echo "A newer release is already in the feed, so the stable download stays on it."
+            fi
           fi
           # The appcast last, so the feed never names a file that is not there.
           bash Scripts/release/upload-r2.sh "$RUNNER_TEMP/appcast.xml" appcast.xml application/xml no-cache
