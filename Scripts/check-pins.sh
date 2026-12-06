@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Holds the dependency pins to one version each. The connection package, the Xcode project (which the app target
-# imports Marfa through) and the committed Package.resolved must name the same marfa-swift, and the update package
-# and Package.resolved the same Sparkle.
+# imports Marfa through) and both committed Package.resolved files (the project's, and the workspace's, which the
+# tests are built from) must name the same marfa-swift, and the update package and both files the same Sparkle.
 #
 #   Scripts/check-pins.sh
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-resolved="$(ls ./*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved)"
+resolved_files=("$(ls ./*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved)" "$(ls ./*.xcworkspace/xcshareddata/swiftpm/Package.resolved)")
 project="$(ls ./*.xcodeproj/project.pbxproj)"
 problems=()
 
@@ -16,7 +16,7 @@ package_version() {
 }
 
 resolved_version() {
-  jq -r --arg id "$1" '.pins[] | select(.identity == $id) | .state.version' "${resolved}"
+  jq -r --arg id "$1" '.pins[] | select(.identity == $id) | .state.version' "$2"
 }
 
 check() {
@@ -35,8 +35,10 @@ sparkle="$(package_version sparkle-project/Sparkle Packages/Updates/Package.swif
 
 check "${project} (marfa-swift)" "${marfa}" \
   "$(awk '/repositoryURL = .*marfa-swift/ {found = 1} found && /version = / {gsub(/[;[:space:]]|version|=/, ""); print; exit}' "${project}")"
-check "Package.resolved (marfa-swift)" "${marfa}" "$(resolved_version marfa-swift)"
-check "Package.resolved (sparkle)" "${sparkle}" "$(resolved_version sparkle)"
+for resolved in "${resolved_files[@]}"; do
+  check "${resolved} (marfa-swift)" "${marfa}" "$(resolved_version marfa-swift "${resolved}")"
+  check "${resolved} (sparkle)" "${sparkle}" "$(resolved_version sparkle "${resolved}")"
+done
 
 if ((${#problems[@]} > 0)); then
   printf 'check-pins.sh: %s\n' "${problems[@]}" >&2

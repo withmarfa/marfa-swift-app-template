@@ -36,7 +36,8 @@ placeholders, keep `Scripts/test_setup.py` passing, and name nothing that belong
 - **The version is a git tag.** `MARKETING_VERSION` stays `0.0.0`, and a release build gets its version and build number
   from the tag (`Scripts/release/version.py`).
 - **Dependencies are pinned exactly:** `marfa-swift` in `Packages/MarfaConnection/Package.swift` and the project, and
-  Sparkle in `Packages/Updates/Package.swift`. `Scripts/check-pins.sh` fails when they and `Package.resolved` disagree.
+  Sparkle in `Packages/Updates/Package.swift`. `Scripts/check-pins.sh` fails when they and either `Package.resolved`
+  (the project's and the workspace's) disagree.
 - Code comments say only what the code cannot. Public documentation follows the Google developer documentation style
   guide.
 
