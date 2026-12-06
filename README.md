@@ -53,9 +53,11 @@ You need:
 A Debug build never touches your login keychain and never looks for updates. It signs in with an API key from the
 environment instead of the browser.
 
-1. Open the project in Xcode, and choose **Product > Scheme > Edit Scheme**.
-1. Under **Run > Arguments > Environment Variables**, add `MARFA_API_URL` (the address of your Marfa) and `MARFA_API_KEY`.
-1. Run the app.
+1. Open the project in Xcode, and choose **Product > Scheme > Manage Schemes**.
+1. Duplicate the scheme, and clear **Shared** for the copy. The shared scheme is committed, so a key in it would reach Git.
+1. Edit the copy. Under **Run > Arguments > Environment Variables**, add `MARFA_API_URL` (the address of your Marfa) and
+   `MARFA_API_KEY`.
+1. Run the copy.
 
 A Release build asks for the address of a Marfa, and signs in with the browser.
 
@@ -96,7 +98,8 @@ that goes to the `beta` channel of the appcast and not to the stable download. T
 
 To set up releases:
 
-1. Create a GitHub environment named `release`, and allow only tags that match `v*` to use it.
+1. Create a GitHub environment named `release`, allow only tags that match `v*` to use it, and add a required reviewer.
+   Without the reviewer, anyone who can push a `v*` tag can run a workflow of their own with the environment's secrets.
 1. Add these secrets to the environment:
 
    | Secret | Meaning |

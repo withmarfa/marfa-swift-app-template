@@ -52,6 +52,8 @@ class SetupTests(unittest.TestCase):
         self.assertIn(f"APP_DISPLAY_NAME = {NAME}\n", base)
         self.assertIn(f"PRODUCT_BUNDLE_IDENTIFIER = {BUNDLE_ID}\n", base)
         self.assertIn('#include "Distribution/DeveloperID.xcconfig"', base)
+        self.assertIn("Scripts/setup rewrote the three names below and the distribution include.", base)
+        self.assertNotIn("Scripts/setup rewrites", base)
         for path in sorted(self.copy.rglob("*")):
             if path.is_file() and path.name != "setup":
                 text = path.read_text(encoding="utf-8", errors="ignore")

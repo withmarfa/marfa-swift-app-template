@@ -31,7 +31,8 @@ TEMPLATE_BUNDLE_ID = "com.example.marfa-app"
 
 # Present in Config/Base.xcconfig until the script has run, and the one thing a second run is refused by.
 MARKER = "Scripts/setup rewrites the three names below"
-MARKER_REPLACEMENT = "Scripts/setup named the app and picked its distribution."
+MARKER_REPLACEMENT = "Scripts/setup rewrote the three names below"
+STALE_INCLUDE_NOTE = " Scripts/setup rewrites this line."
 
 DISTRIBUTIONS = {"developer-id": "DeveloperID", "app-store": "AppStore"}
 INCLUDE = re.compile(r'^#include "Distribution/[A-Za-z]+\.xcconfig"$', re.MULTILINE)
@@ -134,7 +135,7 @@ def run(argv: list[str], root: Path = ROOT) -> None:
     for relative in files:
         text = (root / relative).read_text(encoding="utf-8")
         if relative == Path("Config/Base.xcconfig"):
-            text = text.replace(MARKER, MARKER_REPLACEMENT)
+            text = text.replace(MARKER, MARKER_REPLACEMENT).replace(STALE_INCLUDE_NOTE, "")
             if not INCLUDE.search(text):
                 raise SetupError("Config/Base.xcconfig has no distribution include to rewrite.")
             text = INCLUDE.sub(f'#include "Distribution/{DISTRIBUTIONS[args.distribution]}.xcconfig"', text)

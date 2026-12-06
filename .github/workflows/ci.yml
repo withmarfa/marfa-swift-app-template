@@ -55,7 +55,7 @@ jobs:
           persist-credentials: false
       - run: Scripts/lint.sh --portable
 
-  # On every change, drafts included: `release.yml` runs only from main, and these tests need no Mac.
+  # On every change, drafts included: these checks and tests need no Mac.
   lint-workflows:
     name: Lint workflows and scripts
     if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}

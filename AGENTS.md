@@ -29,8 +29,9 @@ placeholders, keep `Scripts/test_setup.py` passing, and name nothing that belong
 - **Swift 6 with complete strict concurrency, and warnings are errors** in the app and in every package. The app's
   default isolation is the main actor.
 - **A Debug build never touches the login keychain and never updates itself.** It signs in with the key in
-  `MARFA_API_URL` and `MARFA_API_KEY` from the scheme's environment. `Config/Debug.xcconfig` empties the keychain access
-  group and the update settings after `Local.xcconfig`, so a value there cannot reach a Debug build.
+  `MARFA_API_URL` and `MARFA_API_KEY` from the environment of a personal copy of the scheme (not Shared, so the key
+  stays out of Git). `Config/Debug.xcconfig` empties the keychain access group and the update settings after
+  `Local.xcconfig`, so a value there cannot reach a Debug build.
 - **The version is a git tag.** `MARKETING_VERSION` stays `0.0.0`, and a release build gets its version and build number
   from the tag (`Scripts/release/version.py`).
 - **Dependencies are pinned exactly:** `marfa-swift` in `Packages/MarfaConnection/Package.swift` and the project, and
