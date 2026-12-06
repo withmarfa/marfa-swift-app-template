@@ -87,6 +87,12 @@ class SetupTests(unittest.TestCase):
         self.assertFalse((self.copy / "Scripts/test_setup.py").exists())
         self.assertFalse("test_setup" in (self.copy / ".github/workflows/ci.yml").read_text())
 
+    def test_the_apps_instructions_name_nothing_the_setup_removed(self) -> None:
+        self.assertEqual(self.run_setup().returncode, 0)
+        instructions = (self.copy / "AGENTS.md").read_text()
+        self.assertNotIn("test_setup", instructions)
+        self.assertNotIn("output of `Scripts/setup`", instructions)
+
     def test_drops_the_passages_that_describe_the_template(self) -> None:
         self.assertEqual(self.run_setup().returncode, 0)
         for path in self.copy.rglob("*.md"):
