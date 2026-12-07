@@ -29,7 +29,11 @@ workspace scheme), and name nothing that belongs to one app.
 
 - **macOS 27 only, Apple silicon only.** Write no `#available` or `@available` for an older release.
 - **Swift 6 with complete strict concurrency, and warnings are errors** in the app and in every package. The app's
-  default isolation is the main actor.
+  default isolation is the main actor. The app and every package build with the same upcoming features, so a
+  `nonisolated async` function runs on its caller's actor in both: `NonisolatedNonsendingByDefault`,
+  `InferIsolatedConformances` and `MemberImportVisibility` (the app's `SWIFT_APPROACHABLE_CONCURRENCY` and
+  `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY` in `Config/Base.xcconfig`). Every target and test target lists
+  the three in its `swiftSettings` with `.enableUpcomingFeature(_:)`.
 - **A Debug build never touches the login keychain and never updates itself.** It signs in with the key in
   `MARFA_API_URL` and `MARFA_API_KEY` from the environment of a personal copy of the scheme (not Shared, so the key
   stays out of Git). `Config/Debug.xcconfig` empties the keychain access group and the update settings after
@@ -112,7 +116,8 @@ Hold every change to these. A violation is a defect, not a preference.
 
 - A Debug build reaches no login keychain, no updater and no provisioning profile.
 - The app target stays thin: logic that a test could run belongs in a package, with a test.
-- No `#available`, no force unwrap, no `try!`, no warning, and no Swift 5 mode or relaxed concurrency setting.
+- No `#available`, no force unwrap, no `try!`, no warning, and no Swift 5 mode or relaxed concurrency setting. A package
+  target or test target lists the three upcoming features of the app's concurrency settings.
 - Every dependency is pinned exactly, in every place that names it, and `Scripts/check-pins.sh` passes.
 - The sign-in asks for no more access than the app uses.
 - No secret, key, team identifier or keychain access group is committed. `Config/Local.xcconfig` stays ignored.

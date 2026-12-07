@@ -9,7 +9,8 @@ The template gives you:
 - A connection to a Marfa, through [marfa-swift](https://github.com/withmarfa/marfa-swift): sign in with the browser,
   keep the sign-in in the keychain, open a local copy, sign out.
 - An updater that is made only for a build that carries a feed and a key, with a beta channel.
-- Build settings with Swift 6, strict concurrency and warnings as errors.
+- Build settings with Swift 6, strict concurrency, warnings as errors, and the same upcoming concurrency features in the
+  app and the packages.
 - A GitHub Actions setup for CI and for releases: Developer ID signing, notarization, a disk image, a Sparkle appcast and an
   upload to a Cloudflare R2 bucket.
 
