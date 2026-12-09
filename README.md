@@ -67,6 +67,9 @@ A Release build asks for the address of a Marfa, and signs in with the browser.
 By default the app asks for read access to content (`content:read`). To ask for the owner's access instead, change the
 one line in `App/AppRoot.swift` that builds the sign-in client, as the comment beside it says.
 
+Content access covers items but not the edges between them. If your app shows how items link, such as the members of a
+collection, also ask for read access to that edge type, such as `edge.in-collection:read`.
+
 ## Keep the sign-in in a keychain access group
 
 By default the sign-in lives in the user's default keychain. To use a keychain access group, which lets an app and
