@@ -52,6 +52,11 @@ workspace scheme), and name nothing that belongs to one app.
 one line to `.owner(name:redirect:)`, as the comment beside it says. The browser returns to the app's bundle identifier as
 a URL scheme, which `App/Info.plist` claims.
 
+`content:read` reaches items, not edges: an app that shows how items link, such as a collection's members, also asks for
+`edge.<edge type>:read` (for example `edge.in-collection:read`). An app that reads only its own types can ask for them
+alone, as `<type>:read`. The connection opens an empty working copy: the app fills it and keeps it in step with a
+`CopyDriver` that names the types, tier and edge types it holds.
+
 ## Keychain access group (optional)
 
 `KEYCHAIN_ACCESS_GROUP` is empty by default, and the app then keeps its sign-in in the user's default keychain. When it
