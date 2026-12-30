@@ -48,7 +48,7 @@ jobs:
           # The whole history, to tell whether a tag is on main's.
           fetch-depth: 0
           persist-credentials: false
-      - run: sudo xcode-select -s /Applications/Xcode_27.1.app
+      - run: sudo xcode-select -s /Applications/Xcode_27.3.app
 
       # The names come from Config/Base.xcconfig, the one place that holds them.
       - name: Name the app
