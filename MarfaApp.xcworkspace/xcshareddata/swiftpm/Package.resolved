@@ -1,5 +1,5 @@
 {
-  "originHash" : "1c7c8ca756acb704e8a56c57db21a5ae548a6e7a170dd29a7295cc347ba58f41",
+  "originHash" : "a8fde15acffd02bcc6460cbbec01ed15d5f8136dc699ce36024a495a58b4847a",
   "pins" : [
     {
       "identity" : "marfa-swift",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sparkle-project/Sparkle",
       "state" : {
-        "revision" : "7653e0fd5fedeac1951de8059ca891396f8b808c",
-        "version" : "2.11.1"
+        "revision" : "436ee087635f9632a2337e3f8ad0d91a6daeff65",
+        "version" : "2.11.2"
       }
     },
     {
