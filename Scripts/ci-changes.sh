@@ -17,6 +17,7 @@ affects() {
     .github/*) return 1 ;;
     fixtures/* | */fixtures/*) return 0 ;;
     *.md | LICENSE | .claude/* | .codex/* | .githooks/*) return 1 ;;
+    Scripts/setup | Scripts/test_setup.py) return 1 ;;
     *) return 0 ;;
   esac
 }
