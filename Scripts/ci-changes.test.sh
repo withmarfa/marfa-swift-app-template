@@ -48,6 +48,7 @@ runs "a build setting" true Config/Base.xcconfig
 runs "the project" true MarfaApp.xcodeproj/project.pbxproj
 runs "an entitlements file" true App/Entitlements/Plain.entitlements
 runs "a path no rule names" true Tools/new.swift
+runs "the setup script and its test, which the Linux job runs" false Scripts/setup Scripts/test_setup.py
 runs "documentation beside Swift" true README.md App/AppRoot.swift
 runs "an empty change" true
 

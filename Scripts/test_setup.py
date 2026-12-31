@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import shutil
 import subprocess
 import sys
@@ -165,6 +166,18 @@ class SetupTests(unittest.TestCase):
             "rulesets", '"target":"tag"', "refs/tags/v*", '"type":"creation"',
         ):
             self.assertIn(expected, result.stdout)
+
+    def test_the_release_steps_point_at_text_that_exists(self) -> None:
+        result = self.run_setup()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("https://github.com/withmarfa/marfa-swift-app-template#release", result.stdout)
+        self.assertIn("\n## Release\n", (ROOT / "README.md").read_text())
+        self.assertIn("AGENTS.md lists them under Releasing", result.stdout)
+        releasing = (self.copy / "AGENTS.md").read_text().split("\n## Releasing\n")[1].split("\n## ")[0]
+        secrets = re.findall(r"secrets\.([A-Z0-9_]+)", (self.copy / ".github/workflows/release.yml").read_text())
+        self.assertTrue(secrets)
+        for secret in set(secrets) - {"GITHUB_TOKEN"}:
+            self.assertIn(f"`{secret}`", releasing)
 
     def test_the_readme_gives_the_same_commands_as_the_setup_output(self) -> None:
         readme = (ROOT / "README.md").read_text()

@@ -2,7 +2,7 @@ name: Release
 
 # A `v*` tag publishes the app: a Developer ID signed, notarized and stapled app in a notarized, stapled disk image, a
 # Sparkle appcast and a GitHub release. A tag `vX.Y.Z-rcN` is a candidate: it goes to the `beta` channel of the appcast
-# and not to the stable download. The README's Releasing section says how to tag and how to check a release.
+# and not to the stable download. The Releasing section of AGENTS.md says how to tag.
 # - `build` signs and notarizes, and holds the Apple identity and the Sparkle key; it has no write access to the
 #   repository and no access to the downloads bucket.
 # - `publish` creates the GitHub release and uploads to the bucket; it holds those, and no Apple identity. The disk

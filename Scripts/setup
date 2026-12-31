@@ -40,8 +40,10 @@ IMPORTED_MODULES = {
     "MarfaTypes", "Observation", "Sparkle", "Swift", "SwiftUI", "Synchronization", "Testing", "Updates",
 }
 
-# What the person does once, in GitHub, before the first tag. `README.md` holds the same commands.
-RELEASE_SETUP = """Before the first release, set up GitHub once (the README's Release section has the same steps).
+# What the person does once, in GitHub, before the first tag. The template's README holds the same commands, and the
+# script replaces that README, so the text names it by its address.
+RELEASE_SETUP = """Before the first release, set up GitHub once. The template's README has the same steps:
+https://github.com/withmarfa/marfa-swift-app-template#release
 
 1. Create the `release` environment with you as required reviewer, and let only tags that match `v*` deploy to it:
 
@@ -58,7 +60,7 @@ gh api -X POST "repos/$repo/rulesets" --input - <<'JSON'
 {"name":"Release tags","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*"],"exclude":[]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}],"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}
 JSON
 
-3. Add the environment's secrets, which the README lists."""
+3. Add the environment's secrets. AGENTS.md lists them under Releasing, and the template's README says what each one is."""
 
 DISTRIBUTIONS = {"developer-id": "DeveloperID", "app-store": "AppStore"}
 INCLUDE = re.compile(r'^#include "Distribution/[A-Za-z]+\.xcconfig"$', re.MULTILINE)
