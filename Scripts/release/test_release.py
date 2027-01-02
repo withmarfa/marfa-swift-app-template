@@ -445,6 +445,22 @@ class VerifyAppTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
+@unittest.skipUnless(sys.platform == "darwin", "make-dmg.sh makes its image with hdiutil, which needs macOS")
+class DiskImageTests(unittest.TestCase):
+    def test_an_app_whose_files_take_less_room_than_their_length_fits_its_image(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder) / "An App.app"
+            app.mkdir()
+            with open(app / "still being written out", "wb") as file:
+                file.write(os.urandom(1 << 20))
+                file.truncate(100 << 20)
+            image = Path(folder) / "An App.dmg"
+            made = subprocess.run(
+                ["bash", str(HERE / "make-dmg.sh"), str(app), str(image)], capture_output=True, text=True)
+            self.assertEqual(made.returncode, 0, made.stderr)
+            self.assertTrue(image.is_file())
+
+
 class ReleaseNotesTests(unittest.TestCase):
     def test_lists_what_a_person_notices_by_section_and_leaves_out_the_rest(self):
         subjects = [
